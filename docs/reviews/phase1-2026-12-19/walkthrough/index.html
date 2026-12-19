@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>从一道错题到下一次练习 · XMUOJ-AI</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#142e3e;--muted:#526876;--blue:#1b57c9;--line:#d9e3e9;--green:#076e63;--pale:#e7f3f0}
+body{margin:0;background:#f4f7fa;color:var(--ink);font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2,h3,p,figure,dl,dd,blockquote{margin:0}
+button,a{font:inherit;color:inherit;cursor:pointer}button{background:transparent;border:0;padding:0}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #f6953c;outline-offset:4px}
+main{width:min(1320px,93%);margin:auto;padding:24px 0 40px}
+header,.brand,.meta,.bar,.bottom,figure>div,.buttons,.step,.tag,.topline{display:flex;align-items:center}
+header,.bar,.bottom,figure>div,.topline{justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid var(--line)}
+.brand{font:750 20px/1 system-ui;gap:10px;letter-spacing:-.65px}
+.brand svg{display:block;color:var(--blue)}
+.meta{gap:14px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tag{gap:7px;padding:3px 11px;border-radius:12px;color:var(--green);background:var(--pale);font-weight:600}
+.tag:before{content:'';background:currentColor;width:6px;height:6px;border-radius:50%}
+.topline{margin:26px 0;gap:14px;align-items:end}
+h1{font-size:clamp(24px,2.5vw,38px);line-height:1.3;letter-spacing:-1px;font-weight:700}
+.intro{color:var(--muted);margin-top:8px}
+.count{font:600 15px ui-monospace,monospace;color:var(--muted);white-space:nowrap;margin-bottom:6px}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid #c7d5e1}
+.step{gap:12px;justify-content:center;text-decoration:none;font-weight:600;position:relative;padding:12px 0 16px;color:var(--muted);font-size:16px}
+.step span{border-radius:50%;display:grid;place-items:center;width:28px;height:28px;font:600 14px system-ui;background:#e3ebf3}
+.step[aria-current],.step:hover{color:var(--blue)}
+.step[aria-current]:after{position:absolute;content:'';height:3px;bottom:-1px;left:0;right:0;background:var(--blue)}
+.step[aria-current] span{background:var(--blue);color:white}
+article{display:grid;grid-template-columns:minmax(270px,31%) minmax(0,1fr);gap:clamp(24px,3.4vw,56px);margin-top:30px;align-items:start}
+article[hidden]{display:none}
+aside{padding-top:7px;position:sticky;top:18px}
+.kicker{font-size:13px;font-weight:650;color:var(--green);margin-bottom:9px;letter-spacing:.04em}
+h2{font-size:clamp(21px,1.93vw,29px);line-height:1.4;letter-spacing:-.5px;margin-bottom:12px}
+aside>p{color:#334e60}
+dl{margin:20px 0 0;padding-top:17px;border-top:1px solid var(--line)}
+dt{font-size:13px;font-weight:650;color:var(--muted)}
+dd{margin:4px 0 16px;overflow-wrap:anywhere}
+code{font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:#224a7b}
+aside .memo{font-size:14px;background:#e5f2f0;border-radius:3px 10px 10px 3px;padding:14px 16px;border-left:3px solid #208277;color:#15584f}
+.memo b{display:block;font-size:13px;margin-bottom:3px}
+figure{background:white;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 6px 21px #142e3e06}
+figure>div{padding:11px 18px;background:#fafdff;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);gap:10px}
+figure>div button{font-size:13px;color:var(--blue);white-space:nowrap}
+.shot{display:block;width:100%;padding:13px;cursor:zoom-in}
+.shot img{width:100%;height:auto;display:block}
+.bottom{margin:23px 0 0;gap:18px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.buttons{gap:10px;flex-shrink:0}
+.buttons button{border:1px solid #c6d4e2;padding:7px 16px;border-radius:8px;font-weight:600;background:white;font-size:14px}
+.buttons button:last-child{color:white;border-color:var(--blue);background:var(--blue)}
+.buttons button:disabled{opacity:.45;cursor:default}
+dialog{border:0;padding:0;max-width:96vw;max-height:95vh;background:white;border-radius:12px}
+dialog::backdrop{background:rgba(13,33,47,.72)}
+dialog .bar{position:sticky;top:0;padding:12px 16px;background:white;border-bottom:1px solid var(--line);z-index:1}
+dialog button{color:var(--blue)}dialog img{max-width:none;display:block}
+@media(max-width:860px){
+ main{width:91%;padding-top:16px}header{padding-bottom:14px}.meta time,.count{display:none}.brand{font-size:17px}.tag{font-size:12px}
+ .topline{margin:21px 0 15px}.intro{font-size:14px}.step{font-size:14px;flex-direction:column;gap:5px;padding-bottom:9px}.step span{font-size:12px;width:24px;height:24px}
+ article{grid-template-columns:minmax(0,1fr);gap:18px;margin-top:18px}aside{position:static}dl{margin-top:12px;padding-top:12px}
+ dd{margin-bottom:10px}figure>div{padding:10px 12px}.shot{padding:5px}.bottom{margin-top:20px}.buttons{width:100%;justify-content:space-between}
+}
+@media print{
+ body{background:white}main{width:100%;padding:0}header,nav,.bottom,.count,figure>div button,dialog{display:none}
+ article,article[hidden]{display:grid;grid-template-columns:31% 1fr;gap:16px;break-after:page;break-inside:avoid}
+ article:last-of-type{break-after:auto}aside{position:static}body,dd,code,aside .memo{font-size:10pt}h1{font-size:18pt}h2{font-size:14pt}.shot{padding:4px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="none"><path d="M6 9l10 15L26 9M6 9h20" stroke="currentColor" stroke-width="2.4"/><circle cx="6" cy="9" r="4.5" fill="currentColor"/><circle cx="26" cy="9" r="4.5" fill="currentColor"/><circle cx="16" cy="24" r="5" fill="#138879"/></svg>XMUOJ-AI</div>
+  <div class="meta"><time datetime="2026-12-19">2026.12.19</time><span class="tag">一期 · 离线走查</span></div>
+</header>
+<div class="topline">
+  <div><h1>从一道错题到下一次练习</h1><p class="intro">以「校园接驳站」为例，跟随演示学生复盘、规划、提问，再核对代码。</p></div>
+  <span class="count" aria-live="polite" id="count">01 / 04</span>
+</div>
+<nav aria-label="切换学生端功能">
+<a class="step" href="#review"><span>1</span>学习复盘</a>
+<a class="step" href="#path"><span>2</span>学习路径</a>
+<a class="step" href="#hint"><span>3</span>解题引导</a>
+<a class="step" href="#code"><span>4</span>代码解读</a>
+</nav>
+<article data-step="review">
+  <aside>
+    <div class="kicker">个人主页　/　学习反馈</div>
+    <h2>先复习哪个知识点？</h2>
+    <p>演示学生近七天有 4 次有效提交，1 次通过。广度优先搜索练习了两次，都未通过，排在复习列表首位。</p>
+    <dl>
+      <dt>学生操作</dt><dd>读完「队列中的距离顺序」，点击「结合资料生成复习建议」。核对引用的原句，再选择「以此为目标规划练习」。</dd>
+      <dt>页面地址</dt><dd><code>/user-home?tab=learning-feedback</code></dd>
+    </dl>
+    <div class="memo"><b>检查引用</b>引用须与可读资料逐字匹配。没有课程资料时，仍可查看统计和规则建议。单道题的结果不足以判断掌握程度。</div>
+  </aside>
+  <figure><div>近七天练习与课程原文<button type="button">放大查看 ↗</button></div><button class="shot" type="button"><img src="review.png" alt="学习反馈列出广度和深度优先搜索，广度优先搜索下方显示 AI 建议、资料原文与评价入口。"></button></figure>
+</article>
+<article data-step="path" hidden>
+  <aside>
+    <div class="kicker">个人主页　/　学习路径</div>
+    <h2>为什么先补这些基础？</h2>
+    <p>把广度优先搜索设为目标，确认生成路径。系统列出 5 个步骤，前四步先复习图、编程基础、数组和队列。</p>
+    <dl>
+      <dt>学生操作</dt><dd>点击「解释这条路径的推荐依据」，核对解释中的顺序，再从第 5 步打开「校园接驳站」。</dd>
+      <dt>页面地址</dt><dd><code>/user-home?tab=learning-path&amp;target=demo_bfs</code></dd>
+    </dl>
+    <div class="memo"><b>检查路径</b>规则决定步骤、先后关系和题目。缺少可访问练习时保留复习步骤。模型仅解释已有安排。</div>
+  </aside>
+  <figure><div>前置知识与目标题目<button type="button">放大查看 ↗</button></div><button class="shot" type="button"><img src="path.png" alt="学习路径依次展示图的基本概念、编程基础、数组、队列和广度优先搜索，最后一步进入校园接驳站。"></button></figure>
+</article>
+<article data-step="hint" hidden>
+  <aside>
+    <div class="kicker">公开练习　/　解题引导</div>
+    <h2>先说说自己卡在哪里</h2>
+    <p>每条线路乘坐一次算一站。沿一条路走到底能到达终点，但这能保证经过的线路最少吗？</p>
+    <dl>
+      <dt>学生操作</dt><dd>先独立思考，写下已经试过的方法。等待时间结束后，提交想法获取下一步追问。截图显示已使用一级提示，正在准备下一次提问。</dd>
+      <dt>页面地址</dt><dd><code>/problem/XMUOJ-BFS</code></dd>
+    </dl>
+    <div class="memo"><b>本地模型的一级追问节选</b>「你是否考虑过如何定义‘最少站数’？」<br>默认先等待 180 秒，最多三级引导。请求失败不扣除下一级机会。</div>
+  </aside>
+  <figure><div>输入思路，等待下一步追问<button type="button">放大查看 ↗</button></div><button class="shot" type="button"><img src="hint.png" alt="已用一级引导，输入框中学生询问怎样保证先检查离起点更近的站点。"></button></figure>
+</article>
+<article data-step="code" hidden>
+  <aside>
+    <div class="kicker">提交详情　/　本人提交</div>
+    <h2>用最小输入核对第 9 行</h2>
+    <p>示例提交将起点距离设为 1。只有一座车站、没有线路时，从起点到自身需要乘车几次？</p>
+    <dl>
+      <dt>学生操作</dt><dd>展开「提交代码解读」，点击生成。用 <code>1 0</code> 手推一次，预期输出为 0。检查定位是否准确，按实际体验评价。</dd>
+      <dt>页面地址</dt><dd><code>/status/lab_BFS_0/</code></dd>
+    </dl>
+    <div class="memo"><b>区分两组记录</b>页面使用 4 条模拟判题记录。另一次隔离验收对两题各执行 10 组真实测试，修正后的两份程序均全部通过。两组统计互相独立。</div>
+  </aside>
+  <figure><div>错误行定位、验证建议与评价<button type="button">放大查看 ↗</button></div><button class="shot" type="button"><img src="code.png" alt="提交解读指出第九行初值需要验证，并建议手算一个站点和零条线路的情况。"></button></figure>
+</article>
+<div class="bottom">
+  <p>本页使用本机实测截图，图内按钮仅作展示。可按 ← → 翻页，点击图片查看原图。</p>
+  <div class="buttons"><button type="button" id="prev">← 上一步</button><button type="button" id="next">下一步 →</button></div>
+</div>
+</main>
+<dialog aria-label="查看完整截图"><div class="bar"><strong id="caption"></strong><button type="button" id="close">关闭 ✕</button></div><img alt=""></dialog>
+<script>
+const steps = [...document.querySelectorAll('article')]
+const links = [...document.querySelectorAll('nav a')]
+const dialog = document.querySelector('dialog')
+const prev = document.getElementById('prev')
+const next = document.getElementById('next')
+let index = 0
+function show () {
+  index = Math.max(0, steps.findIndex(step => '#' + step.dataset.step === location.hash))
+  steps.forEach((step, i) => {
+    step.hidden = i !== index
+    if (i === index) links[i].setAttribute('aria-current', 'step')
+    else links[i].removeAttribute('aria-current')
+  })
+  document.getElementById('count').textContent = '0' + (index + 1) + ' / 04'
+  prev.disabled = index === 0
+  next.textContent = index === steps.length - 1 ? '回到开始 ↺' : '下一步 →'
+  window.scrollTo(0, 0)
+}
+function go (delta) {
+  if (index + delta < 0) return
+  location.hash = steps[(index + delta) % steps.length].dataset.step
+}
+window.addEventListener('hashchange', show)
+window.addEventListener('keydown', event => {
+  if (dialog.open || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'ArrowLeft') go(-1)
+  if (event.key === 'ArrowRight') go(1)
+})
+prev.onclick = () => go(-1)
+next.onclick = () => go(1)
+document.querySelectorAll('figure button').forEach(button => {
+  button.onclick = () => {
+    const image = steps[index].querySelector('img')
+    const large = dialog.querySelector('img')
+    large.src = image.src
+    large.alt = image.alt
+    document.getElementById('caption').textContent = steps[index].querySelector('h2').textContent
+    dialog.showModal()
+    dialog.scrollTo(0, 0)
+  }
+})
+document.getElementById('close').onclick = () => dialog.close()
+dialog.onclick = event => { if (event.target === dialog) dialog.close() }
+show()
+</script>
+</body>
+</html>

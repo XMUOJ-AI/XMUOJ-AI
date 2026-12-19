@@ -1,0 +1,366 @@
+{
+  "database": "xmuoj_h1",
+  "scope": "PostgreSQL real terminal transaction + outbox + profile replay; local bounded queues; excludes HTTP, sandbox, network and actual Dramatiq/Redis transport",
+  "started_at": "2026-12-19T12:01:01.987920+00:00",
+  "python": "3.12.13",
+  "postgres": "PostgreSQL 16.16 on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.0.13.5), 64-bit",
+  "source_sha256": {
+    "backend/learning/ratings.py": "9ba18f30b187eee107fcb00c1a04e58be1e08ddeb0363e20dc95784e71567e81",
+    "backend/learning/signals.py": "3bb634b59ebaafcfc8bc4aef5d2538f1c2166afe7ec5c5014a2f063918d92018",
+    "backend/judge/dispatcher.py": "dadf9cfc74040ede0b70b8c8ace6e4a716c098ced3b89d4aad8a9657cf4bdf03",
+    "backend/judge/tasks.py": "468b62d50b0c73d5aefbd088c6f142ebf85590b8a60cb03d474f593f86e541ba",
+    "backend/submission/models.py": "f1dd50f440f8ce3c214e7dea6ab1cd826e9ccc8f9d29beb3e3df72edd67c6777",
+    "tools/benchmark_learning.py": "8d8184a143b6980465a8c7e15a63c973ececc711a449bdf1c606b2e2dec9a803"
+  },
+  "slo_note": "Suggested local pilot SLO, not a production commitment; queue time is included",
+  "scenarios": [
+    {
+      "students": 60,
+      "history_before_burst": {
+        "min": 20,
+        "max": 20
+      },
+      "judge_threads": 4,
+      "learning_threads": 4,
+      "elapsed_s": 4.613,
+      "terminal_execution": {
+        "samples": 60,
+        "p50_ms": 162.641,
+        "p95_ms": 307.126,
+        "p99_ms": 314.282,
+        "max_ms": 314.282
+      },
+      "terminal_queue": {
+        "samples": 60,
+        "p50_ms": 1603.353,
+        "p95_ms": 2709.589,
+        "p99_ms": 2739.622,
+        "max_ms": 2739.622
+      },
+      "terminal_from_burst": {
+        "samples": 60,
+        "p50_ms": 1761.336,
+        "p95_ms": 2864.826,
+        "p99_ms": 2898.922,
+        "max_ms": 2898.922
+      },
+      "profile_from_commit": {
+        "samples": 60,
+        "p50_ms": 1935.583,
+        "p95_ms": 2716.146,
+        "p99_ms": 2735.228,
+        "max_ms": 2735.228
+      },
+      "profile_from_burst": {
+        "samples": 60,
+        "p50_ms": 3695.819,
+        "p95_ms": 4520.007,
+        "p99_ms": 4611.895,
+        "max_ms": 4611.895
+      },
+      "learning_job": {
+        "samples": 120,
+        "p50_ms": 142.909,
+        "p95_ms": 278.539,
+        "p99_ms": 321.186,
+        "max_ms": 325.162
+      },
+      "advisory_lock_query": {
+        "samples": 480,
+        "p50_ms": 0.126,
+        "p95_ms": 194.034,
+        "p99_ms": 276.41,
+        "max_ms": 284.162
+      },
+      "row_lock_query": {
+        "samples": 180,
+        "p50_ms": 0.214,
+        "p95_ms": 0.559,
+        "p99_ms": 1.242,
+        "max_ms": 2.91
+      },
+      "knowledge_graph_lock_query": {
+        "samples": 180,
+        "p50_ms": 127.485,
+        "p95_ms": 248.412,
+        "p99_ms": 282.138,
+        "max_ms": 284.162
+      },
+      "learning_global_lock_query": {
+        "samples": 180,
+        "p50_ms": 0.101,
+        "p95_ms": 0.222,
+        "p99_ms": 0.722,
+        "max_ms": 0.948
+      },
+      "learning_path_lock_query": {
+        "samples": 120,
+        "p50_ms": 0.086,
+        "p95_ms": 0.124,
+        "p99_ms": 0.148,
+        "max_ms": 0.151
+      },
+      "postgres_lock_sampling": {
+        "interval_ms": 20,
+        "samples": 181,
+        "max_waiters": 7,
+        "approx_session_wait_ms": 24045.773,
+        "events_seen": {
+          "advisory": 179
+        }
+      },
+      "sql_statement_count": 4440,
+      "retries": [],
+      "errors": [],
+      "sql_error_codes": {},
+      "consistency": {
+        "committed_burst": true,
+        "observed_processed_burst": true,
+        "all_terminal_events_exist": true,
+        "all_revisions_processed": true,
+        "history_count": true,
+        "student_counts": true,
+        "legacy_user_counts": true,
+        "legacy_problem_counts": true,
+        "problem_rating_counts": true,
+        "deterministic_replay": true
+      },
+      "suggested_local_slo": {
+        "terminal_from_burst_p95_le_1000ms": false,
+        "profile_from_burst_p95_le_30000ms": true
+      }
+    },
+    {
+      "students": 120,
+      "history_before_burst": {
+        "min": 20,
+        "max": 21
+      },
+      "judge_threads": 4,
+      "learning_threads": 4,
+      "elapsed_s": 9.696,
+      "terminal_execution": {
+        "samples": 120,
+        "p50_ms": 200.852,
+        "p95_ms": 376.298,
+        "p99_ms": 649.145,
+        "max_ms": 649.4
+      },
+      "terminal_queue": {
+        "samples": 120,
+        "p50_ms": 2984.801,
+        "p95_ms": 6400.326,
+        "p99_ms": 6550.795,
+        "max_ms": 6562.408
+      },
+      "terminal_from_burst": {
+        "samples": 120,
+        "p50_ms": 3244.106,
+        "p95_ms": 6537.659,
+        "p99_ms": 6702.506,
+        "max_ms": 6713.828
+      },
+      "profile_from_commit": {
+        "samples": 120,
+        "p50_ms": 4875.389,
+        "p95_ms": 6356.505,
+        "p99_ms": 6517.0,
+        "max_ms": 6518.314
+      },
+      "profile_from_burst": {
+        "samples": 120,
+        "p50_ms": 8256.439,
+        "p95_ms": 9540.176,
+        "p99_ms": 9669.339,
+        "max_ms": 9695.243
+      },
+      "learning_job": {
+        "samples": 240,
+        "p50_ms": 150.599,
+        "p95_ms": 259.157,
+        "p99_ms": 651.428,
+        "max_ms": 660.605
+      },
+      "advisory_lock_query": {
+        "samples": 960,
+        "p50_ms": 0.134,
+        "p95_ms": 209.404,
+        "p99_ms": 349.008,
+        "max_ms": 615.45
+      },
+      "row_lock_query": {
+        "samples": 360,
+        "p50_ms": 0.191,
+        "p95_ms": 0.486,
+        "p99_ms": 0.748,
+        "max_ms": 0.871
+      },
+      "knowledge_graph_lock_query": {
+        "samples": 360,
+        "p50_ms": 147.581,
+        "p95_ms": 247.047,
+        "p99_ms": 608.85,
+        "max_ms": 615.45
+      },
+      "learning_global_lock_query": {
+        "samples": 360,
+        "p50_ms": 0.099,
+        "p95_ms": 0.25,
+        "p99_ms": 0.667,
+        "max_ms": 1.452
+      },
+      "learning_path_lock_query": {
+        "samples": 240,
+        "p50_ms": 0.079,
+        "p95_ms": 0.139,
+        "p99_ms": 0.208,
+        "max_ms": 0.296
+      },
+      "postgres_lock_sampling": {
+        "interval_ms": 20,
+        "samples": 371,
+        "max_waiters": 7,
+        "approx_session_wait_ms": 53448.102,
+        "events_seen": {
+          "advisory": 369
+        }
+      },
+      "sql_statement_count": 8880,
+      "retries": [],
+      "errors": [],
+      "sql_error_codes": {},
+      "consistency": {
+        "committed_burst": true,
+        "observed_processed_burst": true,
+        "all_terminal_events_exist": true,
+        "all_revisions_processed": true,
+        "history_count": true,
+        "student_counts": true,
+        "legacy_user_counts": true,
+        "legacy_problem_counts": true,
+        "problem_rating_counts": true,
+        "deterministic_replay": true
+      },
+      "suggested_local_slo": {
+        "terminal_from_burst_p95_le_1000ms": false,
+        "profile_from_burst_p95_le_30000ms": true
+      }
+    },
+    {
+      "students": 240,
+      "history_before_burst": {
+        "min": 20,
+        "max": 22
+      },
+      "judge_threads": 4,
+      "learning_threads": 4,
+      "elapsed_s": 24.327,
+      "terminal_execution": {
+        "samples": 240,
+        "p50_ms": 225.342,
+        "p95_ms": 373.708,
+        "p99_ms": 443.087,
+        "max_ms": 471.855
+      },
+      "terminal_queue": {
+        "samples": 240,
+        "p50_ms": 6164.402,
+        "p95_ms": 13255.082,
+        "p99_ms": 13994.058,
+        "max_ms": 14028.487
+      },
+      "terminal_from_burst": {
+        "samples": 240,
+        "p50_ms": 6529.64,
+        "p95_ms": 13486.302,
+        "p99_ms": 14187.854,
+        "max_ms": 14214.202
+      },
+      "profile_from_commit": {
+        "samples": 240,
+        "p50_ms": 13075.909,
+        "p95_ms": 14217.382,
+        "p99_ms": 14326.226,
+        "max_ms": 14354.445
+      },
+      "profile_from_burst": {
+        "samples": 240,
+        "p50_ms": 19763.154,
+        "p95_ms": 24011.49,
+        "p99_ms": 24269.255,
+        "max_ms": 24324.933
+      },
+      "learning_job": {
+        "samples": 480,
+        "p50_ms": 186.133,
+        "p95_ms": 325.664,
+        "p99_ms": 423.694,
+        "max_ms": 445.663
+      },
+      "advisory_lock_query": {
+        "samples": 1920,
+        "p50_ms": 0.157,
+        "p95_ms": 231.817,
+        "p99_ms": 336.035,
+        "max_ms": 404.888
+      },
+      "row_lock_query": {
+        "samples": 720,
+        "p50_ms": 0.235,
+        "p95_ms": 0.68,
+        "p99_ms": 1.148,
+        "max_ms": 3.376
+      },
+      "knowledge_graph_lock_query": {
+        "samples": 720,
+        "p50_ms": 167.862,
+        "p95_ms": 277.518,
+        "p99_ms": 389.934,
+        "max_ms": 404.888
+      },
+      "learning_global_lock_query": {
+        "samples": 720,
+        "p50_ms": 0.115,
+        "p95_ms": 0.334,
+        "p99_ms": 0.825,
+        "max_ms": 9.779
+      },
+      "learning_path_lock_query": {
+        "samples": 480,
+        "p50_ms": 0.094,
+        "p95_ms": 0.237,
+        "p99_ms": 0.586,
+        "max_ms": 3.443
+      },
+      "postgres_lock_sampling": {
+        "interval_ms": 20,
+        "samples": 954,
+        "max_waiters": 7,
+        "approx_session_wait_ms": 124427.644,
+        "events_seen": {
+          "advisory": 953
+        }
+      },
+      "sql_statement_count": 17760,
+      "retries": [],
+      "errors": [],
+      "sql_error_codes": {},
+      "consistency": {
+        "committed_burst": true,
+        "observed_processed_burst": true,
+        "all_terminal_events_exist": true,
+        "all_revisions_processed": true,
+        "history_count": true,
+        "student_counts": true,
+        "legacy_user_counts": true,
+        "legacy_problem_counts": true,
+        "problem_rating_counts": true,
+        "deterministic_replay": true
+      },
+      "suggested_local_slo": {
+        "terminal_from_burst_p95_le_1000ms": false,
+        "profile_from_burst_p95_le_30000ms": true
+      }
+    }
+  ]
+}

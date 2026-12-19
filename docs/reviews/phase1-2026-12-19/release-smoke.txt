@@ -1,0 +1,11 @@
+127.0.0.1:5432 - accepting connections
+PONG
+Django VERSION (5, 2, 18, 'final', 0)
+HTTP / 308
+HTTPS /user-home?tab=learning-feedback 200
+HTTPS /static/oj-BMrSq6N0.js 200
+HTTPS /admin/ 200
+HTTPS /static/admin-CAQjt4_P.js 200
+HTTPS /api/website 200
+HTTPS /api/learning/review 401
+Release smoke passed

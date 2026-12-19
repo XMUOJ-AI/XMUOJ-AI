@@ -1,0 +1,74 @@
+{
+  "judger_version": "2.1.1",
+  "submissions": [
+    {
+      "result": -1,
+      "cases": 10,
+      "passed": 3,
+      "problem": "BFS",
+      "seconds_to_observe": 0.987
+    },
+    {
+      "result": 0,
+      "cases": 10,
+      "passed": 10,
+      "problem": "BFS",
+      "seconds_to_observe": 0.341
+    },
+    {
+      "result": -1,
+      "cases": 10,
+      "passed": 7,
+      "problem": "DFS",
+      "seconds_to_observe": 0.341
+    },
+    {
+      "result": 0,
+      "cases": 10,
+      "passed": 10,
+      "problem": "DFS",
+      "seconds_to_observe": 0.338
+    },
+    {
+      "result": -2,
+      "cases": 0,
+      "passed": 0,
+      "problem": "DFS",
+      "seconds_to_observe": 0.348
+    }
+  ],
+  "rejudge": {
+    "result": 0,
+    "cases": 10,
+    "passed": 10
+  },
+  "review": {
+    "demo_bfs": [
+      2,
+      1
+    ],
+    "demo_dfs": [
+      2,
+      1
+    ]
+  },
+  "audit": {
+    "candidates": 4,
+    "distinct_students": 1,
+    "distinct_problems": 2,
+    "with_current_mapping": 4,
+    "processed_revision": 4,
+    "with_current_history": 4,
+    "accepted": 2,
+    "visible_practice": 5,
+    "excluded": 1,
+    "repeated_attempts": 2,
+    "verdict_counts": {
+      "-2": 1,
+      "-1": 2,
+      "0": 2
+    }
+  },
+  "path_created": true,
+  "tasks_left": 0
+}

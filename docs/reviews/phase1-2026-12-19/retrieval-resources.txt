@@ -1,0 +1,10 @@
+sha256:905890837550efd346a17a713f81e55e672fcdf3d2a36d17c06983dad4acdd13 arm64 [xmuoj-phase1:local-20261219]
+sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93 arm64 [postgres:16-alpine]
+sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe arm64 [redis:7-alpine]
+sha256:65eededdc074aea49f27128987631e2d0e5ebc4f6735da87affa78fd3c1e3a76 arm64 [milvusdb/milvus:v2.6.6]
+127.0.0.1:5432 - accepting connections
+PONG
+encoder memory.peak 84762624 bytes
+provider memory.peak 118071296 bytes
+app memory.peak 554479616 bytes
+db memory.peak 103649280 bytes

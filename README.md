@@ -2,6 +2,8 @@
 
 在线编程评测系统，包含用户端、管理端和后端服务，支持题目浏览、代码提交、比赛与排名、用户和题目管理。代码基于 OnlineJudge 项目扩展，由 XMUOJ-AI 组织维护。
 
+[一期联调与验收记录](docs/reviews/phase1-2026-12-19/README.md)汇总了四个学生入口、可重复导入的图论题包、演示数据、并发与检索实测、模型联调和待确认项。
+
 ## 目录结构
 
 ```text
@@ -132,6 +134,8 @@ python manage.py test --settings=oj.settings
 
 ```bash
 docker build -f backend/Dockerfile -t xmuoj-ai .
+# 可选，在 Docker 内网用临时 PostgreSQL 和 Redis 验证镜像，不发布端口
+tools/smoke_release.sh xmuoj-ai
 ```
 
 Dockerfile 从根构建上下文复制 `backend/` 和 `frontend/dist/`。镜像构建不等于完整部署，数据库、Redis、持久化数据及判题组件仍需单独配置。
