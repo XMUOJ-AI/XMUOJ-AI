@@ -25,6 +25,7 @@ export const m = {
   Submitting: '提交中',
   Judging: '評分中',
   Wrong_Answer: '答案錯誤',
+  No_Submission_Yet: '這道題還沒有提交記錄。',
   Statistic: '統計',
   Close: '關閉',
   View_Contest: '查看比賽',

@@ -25,6 +25,7 @@ export const m = {
   Submitting: '正在提交',
   Judging: '正在评分',
   Wrong_Answer: '答案错误',
+  No_Submission_Yet: '这道题还没有提交记录。',
   Statistic: '统计',
   Details: '明细',
   Close: '关闭',

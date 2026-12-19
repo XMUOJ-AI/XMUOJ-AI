@@ -198,11 +198,12 @@
         <template #title><div>
           <Icon type="ios-analytics"></Icon>
           <span class="card-title">{{$t('m.Statistic')}}</span>
-          <Button type="ghost" size="small" id="detail" @click="graphVisible = !graphVisible">{{$t('m.Details')}}</Button>
+          <Button v-if="problem.submission_number > 0" type="ghost" size="small" id="detail" @click="graphVisible = !graphVisible">{{$t('m.Details')}}</Button>
         </div></template>
-        <div class="echarts">
+        <div v-if="problem.submission_number > 0" class="echarts">
           <ECharts :options="pie"></ECharts>
         </div>
+        <p v-else-if="problem.submission_number === 0" class="empty-statistic">{{$t('m.No_Submission_Yet')}}</p>
       </Card>
     </div>
 
@@ -639,6 +640,10 @@
   }
 
   #pieChart {
+    .empty-statistic {
+      padding: 20px 14px;
+      text-align: center;
+    }
     .echarts {
       height: 250px;
       width: 210px;

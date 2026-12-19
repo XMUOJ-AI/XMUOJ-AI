@@ -25,6 +25,7 @@ export const m = {
   Submitting: 'Submitting',
   Judging: 'Judging',
   Wrong_Answer: 'Wrong Answer',
+  No_Submission_Yet: 'No submissions yet.',
   Statistic: 'Statistic',
   Details: 'Details',
   Close: 'Close',
