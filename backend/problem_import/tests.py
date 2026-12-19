@@ -97,6 +97,25 @@ class ImportTests(TransactionTestCase):
         batch, _, _ = request_commit(batch.batch_key, self.admin, key, self.commit_data(batch, partial, ids))
         return commit_batch(batch.pk)
 
+    def test_graph_demo_import_is_hidden_and_repeatable(self):
+        demo = GOLDEN.with_name("graph-demo.zip")
+        with demo.open("rb") as stream:
+            batch = self.validated(stream)
+        self.assertEqual((batch.valid_count, batch.error_count), (2, 0))
+        self.assertEqual(self.commit(batch).status, "imported")
+        with demo.open("rb") as stream:
+            again, created = receive_archive(stream, self.admin)
+        self.assertFalse(created)
+        self.assertEqual(again.pk, batch.pk)
+        self.assertEqual(set(Problem.objects.values_list("_id", flat=True)), {"XMUOJ-BFS", "XMUOJ-DFS"})
+        self.assertFalse(Problem.objects.filter(visible=True).exists())
+        self.assertFalse(ProblemKnowledge.objects.exists())
+        for problem in Problem.objects.all():
+            info = json.loads(Path(self.temp.name, "testcases", problem.test_case_id, "info").read_text(encoding="utf-8"))
+            self.assertEqual(len(info["test_cases"]), 10)
+            self.assertFalse(info["allow_public_test_case_download"])
+        validator("problem-import-report-v1").validate(report(again))
+
     def test_golden_schema_hash_and_hidden_import(self):
         with GOLDEN.open("rb") as source:
             batch = self.validated(source)
