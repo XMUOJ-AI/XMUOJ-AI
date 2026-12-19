@@ -5,7 +5,7 @@
 ## 准备
 
 - 按[部署说明](../../../deploy/compact/README.md)从干净提交构建应用和 BGE 编码镜像。需有 JudgeServer 镜像和 Docker Compose V2。不要调用正常部署的私有配置。
-- 从仓库根目录执行。运行测量需要在两核、最多 4 GiB 内存的独立 Linux Docker 主机上使用 Python 3、cgroup v2 和 Docker CLI。若从 macOS 操作私人 Colima 虚拟机，可设置 `QA_COLIMA_PROFILE` 为相应的测试配置名，计量仍在 Linux 内进行。
+- 从仓库根目录执行。运行测量需要在两核、最多 4 GiB 内存的独立 Linux Docker 主机上使用 Python 3.10 以上、cgroup v2 和 Docker CLI。若从 macOS 操作私人 Colima 虚拟机，可设置 `QA_COLIMA_PROFILE` 为相应的测试配置名，计量仍在 Linux 内进行。
 - 开发机另备[离线编码依赖及模型](../../../backend/rag/README.md)。`MODEL_DIR` 指向已校验的 BGE 目录。`ENCODER_PY` 指向安装了 `tools/retrieval/requirements.txt` 的 Python 解释器。
 
 ```sh
@@ -14,6 +14,30 @@ work=$(mktemp -d)
 python3 deploy/compact/init-env.py --disposable "$work/qa.env"
 # 项目名默认 xmuoj-qa，若机器已有同名实例，先将新文件改为 xmuoj-qa-加英文小写或数字后缀，并更换端口。
 qa() { tools/acceptance/compact/qa.sh "$work/qa.env" "$@"; }
+```
+
+## 先体验学生流程
+
+在上面的空白项目中运行以下四步。请把私有目录保存好。若要做下节的全量验收，请另建一个干净的测试项目。两者不要混用。
+
+```sh
+qa up
+qa seed
+qa vectors
+qa walkthrough
+```
+
+`walkthrough` 只用于本机回环地址。它要求一个只有模拟审核账号、20 道题和 21 篇已编码讲义的专用库，生成服务必须关闭。命令创建一名普通演示学生，额外导入 20 条模拟审核的自查问题，关闭注册与全站提交列表。首次执行在私有环境文件旁生成权限为 0600 的 `项目名.student.txt`，终端只显示入口和文件路径。请勿将该文件加入版本库或发送给学生。
+
+登录后查看学习反馈中的 7 份判题记录和 3 次通过。观察广度优先搜索的近期掌握度，打开校园接驳站的错误记录，主动点击查看自查建议。再进入知识点详情检索复习资料，或从已有路径进入下一道未通过的练习。演示站使用测试证书，公开试用前请按[正式部署说明](../../../deploy/compact/README.md)配置。
+
+首次准备若中断，使用原有账号文件重跑同一命令。只允许补齐计划中缺少的练习，已提交的代码、顺序和判题必须吻合。手动练习或使用自查后不再重复准备。关闭用 `qa stop`，继续用 `qa up`。七天后旧记录自然移出近七天复盘。
+
+## 完整验收
+
+使用上述准备步骤创建另一个全新的独立项目，执行以下步骤。
+
+```sh
 qa up-base
 qa seed > "$work/seed.json"
 qa semantic > "$work/semantic.json"

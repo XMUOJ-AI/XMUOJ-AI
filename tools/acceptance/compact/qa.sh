@@ -55,6 +55,34 @@ case "$action" in
     stop) full stop --timeout 45 ;;
     seed|judge) stage; run starter "$action" ;;
     compiled|patterns|recommendations) stage; run "$action" ;;
+    walkthrough)
+        stage
+        port=$(full config --format json | python3 -c '
+import json, sys
+ports = json.load(sys.stdin)["services"]["backend"]["ports"]
+if len(ports) != 1 or ports[0]["host_ip"] != "127.0.0.1" or ports[0]["target"] != 1443:
+    raise SystemExit("The walkthrough is loopback only")
+print(int(ports[0]["published"]))')
+        account="$(dirname "$private")/$project.student.txt"
+        python3 - "$account" <<'PYTHON'
+import os, pathlib, secrets, stat, sys
+path = pathlib.Path(sys.argv[1])
+if path.resolve().is_relative_to(pathlib.Path.cwd().resolve()):
+    raise SystemExit("Keep the environment file and student account outside the repository")
+if path.is_symlink():
+    raise SystemExit("Use a private regular file")
+try:
+    with path.open("x", encoding="utf-8") as handle:
+        handle.write("学生账号 demo_learner\n学生密码 "+secrets.token_hex(14)+"\n")
+except FileExistsError:
+    st = path.stat()
+    if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077 or st.st_nlink != 1:
+        raise SystemExit("Expected your own regular file with mode 0600")
+PYTHON
+        run walkthrough "$port" < "$account"
+        echo "Local practice: https://127.0.0.1:$port/user-home?tab=learning-feedback" >&2
+        echo "Private learner account: $account" >&2
+        ;;
     vectors) load_vectors ;;
     semantic)
         for file in graph.json graph-labels.json; do execute sh -c "cat > /tmp/$file" < "tools/retrieval/$file"; done
@@ -85,5 +113,5 @@ case "$action" in
         stage
         run functional recover
         ;;
-    *) echo 'Actions: up-base, seed, semantic, base, up, judge, compiled, patterns, recommendations, readings, burst, mixed, capture, recover, vectors, status, stop' >&2; exit 1 ;;
+    *) echo 'Actions: up-base, seed, semantic, walkthrough, base, up, judge, compiled, patterns, recommendations, readings, burst, mixed, capture, recover, vectors, status, stop' >&2; exit 1 ;;
 esac
