@@ -159,7 +159,7 @@ def export(args):
         history = git("log", "--reverse", "--format=%H%x09%s", base+".."+target)
         (stage/"commits.tsv").write_bytes(history)
         (stage/"starter-20.zip").write_bytes(git("show", target+":docs/examples/starter-20.zip"))
-        for extra in ("starter-readings.json", "starter-errors.json"):
+        for extra in ("starter-readings.json", "starter-errors.json", "prerequisites-5.zip", "prerequisites-errors.json"):
             name = "docs/examples/" + extra
             if git("ls-tree", target, "--", name):
                 (stage/extra).write_bytes(git("show", target+":"+name))

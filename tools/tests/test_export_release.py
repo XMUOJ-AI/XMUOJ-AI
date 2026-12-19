@@ -29,7 +29,7 @@ class DeliveryTest(unittest.TestCase):
         for name in ("deploy/compact/compose.yaml", "deploy/compact/init-env.py", "docs/examples/starter-20.zip"):
             (self.repo/name).write_bytes(b"fixture")
         self.base = self.commit("base")
-        self.extras = ("starter-readings.json", "starter-errors.json")
+        self.extras = ("starter-readings.json", "starter-errors.json", "prerequisites-5.zip", "prerequisites-errors.json")
         for name in self.extras:
             (self.repo/"docs/examples"/name).write_bytes(b"[]")
         self.target = self.commit("release")
