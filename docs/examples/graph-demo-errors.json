@@ -1,0 +1,20 @@
+[
+  {
+    "code": "demo_bfs_distance_units",
+    "problem_id": "XMUOJ-BFS",
+    "verdict": "WA",
+    "cause_short": "起点的距离初值与乘车次数的计量单位可能不一致",
+    "fix_direction": "先检查起点的距离初值。只有一个站、没有线路时，从起点到自身乘坐了几站？再手算只有一条线路的情况。",
+    "retrieval_text": "distance queue",
+    "priority": 1
+  },
+  {
+    "code": "demo_dfs_isolated_nodes",
+    "problem_id": "XMUOJ-DFS",
+    "verdict": "WA",
+    "cause_short": "只从某个点开始搜索可能漏掉不连通的区域",
+    "fix_direction": "画出三个展厅、仅一条通道的情形。完成一次搜索后，孤立展厅有没有被计算在内？",
+    "retrieval_text": "visited",
+    "priority": 1
+  }
+]
