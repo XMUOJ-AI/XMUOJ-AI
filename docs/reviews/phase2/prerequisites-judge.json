@@ -96,6 +96,8 @@
       "WALK": 15
     }
   },
-  "explicit_local_checks": 5,
+  "explicit_local_checks": 10,
+  "matched_explanations": 5,
+  "matched_feedback": 5,
   "provider_calls": 0
 }

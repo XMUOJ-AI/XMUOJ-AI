@@ -10,7 +10,7 @@ from compiled import SUPPLEMENT_BODIES, verify
 from functional import OPTIONS, finalized, request
 from starter import commit
 from submissions import PROGRAMS, SUPPLEMENT, wrong
-from agent_service.models import AgentRun, ErrorPattern, ProviderAttempt
+from agent_service.models import AgentRun, AgentToolCall, ErrorPattern, ProviderAttempt
 from agent_service.policy import available
 from conf.models import JudgeServer
 from django.core.management import call_command
@@ -88,7 +88,7 @@ def expand():
 def check_student(topic, group):
     all_sources = {**PROGRAMS, **SUPPLEMENT}
     a, b, c = sorted(group, key=lambda code: (code in SUPPLEMENT, code))[:3]
-    _, client = student("qa_mastery")
+    user, client = student("qa_mastery")
     outcome = {"third_problem": c, "levels": []}
     with client:
         for code, verdict, count, passed, level in ((a, 0, 1, 1, "unknown"), (b, 0, 2, 2, "unknown"),
@@ -112,8 +112,16 @@ def check_student(topic, group):
                     outcome["caught"] = sum(r["result"] == -1 for r in cases)
                     if c in SUPPLEMENT:
                         row = ErrorPattern.objects.get(problem=problem, verdict="WA", review_status="approved")
+                        assert not AgentRun.objects.filter(user=user).exists()
                         local = request(client, {**OPTIONS, "service_type": "code_explanation", "submission_id": sid})
                         assert local["result"]["improvement_directions"] == [row.fix_direction]
+                        feedback = request(client, {**OPTIONS, "service_type": "submission_feedback", "submission_id": sid})
+                        assert "本地规则" in feedback["result"]["verdict_summary"]
+                        assert feedback["result"]["likely_causes"] == [
+                            {"cause": "待验证：" + row.cause_short, "confidence": 0, "check_first": row.fix_direction}]
+                        for run, tool in ((local, "search_error_patterns"), (feedback, "get_error_patterns")):
+                            log = AgentToolCall.objects.get(run_id=run["run_id"], tool_name=tool)
+                            assert [p["id"] for p in log.result_summary["references"]["patterns"]] == [row.pk]
                 else:
                     assert all(r["result"] == 0 for r in cases)
         path = api(client, "recommendation/refresh", {"target_knowledge_code": topic})
@@ -129,9 +137,9 @@ def validate():
     history = {topic: check_student(topic, members) for topic, members in sorted(groups.items())}
     assert sum(row["cases"] for row in history.values() if row["third_problem"] in SUPPLEMENT) == 75
     compiled = {language: verify(language, SUPPLEMENT_BODIES, 75) for language in ("C", "C++")}
-    assert ProviderAttempt.objects.count() == before and AgentRun.objects.count() == runs+5
+    assert ProviderAttempt.objects.count() == before and AgentRun.objects.count() == runs+10
     return {"students": 7, "python_submissions": 28, "mastery": history, "additional_passed_cases": compiled,
-            "explicit_local_checks": 5, "provider_calls": 0}
+            "explicit_local_checks": 10, "matched_explanations": 5, "matched_feedback": 5, "provider_calls": 0}
 
 
 if __name__ == "__main__":
