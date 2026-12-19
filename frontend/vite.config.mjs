@@ -44,7 +44,18 @@ export default defineConfig(({ command, mode }) => {
   const target = process.env.TARGET || 'http://127.0.0.1:8000'
   const proxy = Object.fromEntries(['/api', '/public'].map(path => [path, {
     target, changeOrigin: true,
-    configure (proxy) { proxy.on('proxyReq', request => request.setHeader('Referer', target)) }
+    configure (proxy) {
+      proxy.on('proxyReq', (request, incoming) => {
+        const origin = incoming.headers.origin
+        // changeOrigin rewrites Host. Translate only genuine same-origin requests
+        // from the loopback dev server, leaving foreign/null origins for Django to reject.
+        const local = (incoming.socket.encrypted ? 'https://' : 'http://') + incoming.headers.host
+        if (origin && origin === local && /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(incoming.headers.host)) {
+          request.setHeader('Origin', new URL(target).origin)
+        }
+        request.setHeader('Referer', target)
+      })
+    }
   }]))
   return {
     root,
