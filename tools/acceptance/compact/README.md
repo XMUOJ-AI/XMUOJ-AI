@@ -50,6 +50,7 @@ qa recommendations > "$work/recommendations.json"
 qa readings > "$work/readings.json"
 qa burst > "$work/burst.json"
 qa mixed --seconds 1800 > "$work/mixed.json"
+python3 tools/acceptance/compact/assess.py "$work"
 qa capture > "$work/capture.json"
 qa recover > "$work/recover.json"
 qa status
@@ -114,3 +115,9 @@ qa check-expansion > "$work/expanded-judge.json"
 ```
 
 `check-expansion` 为七个知识点分别创建一名合成学生，先通过两道不同题，第三题先做错再改对。每次真实判题后检查近七天复盘中的掌握度，最后排除已经通过的题。补充题另验站内自查以及 C、C++。扩容后负载脚本自动覆盖 25 题，保留 20 题验收结果时请写入不同的输出路径。
+
+## 复算性能
+
+将同一题池的 `base.json`、`readings.json`、`burst.json`、`mixed.json` 保存在同一目录。运行 `python3 tools/acceptance/compact/assess.py 目录`。程序核对固定测试时长、调用构成、完整的分段计时、每分钟计数、判题总数、自动调用、容器与整机资源，再按建议目标列出超标项。样本缺失或完整性检查失败时返回非零。性能目标为建议，超标时仍会打印报表，需另查具体记录。
+
+复现 25 题的读写压力时，从另一空库开始，依次执行 `up-base`、`seed`、`expand`、`semantic`、`base --seconds 120`、`up`、`patterns`、`readings`、`burst`、`mixed --seconds 1800`。建议从同一提交导出只读测试目录，避免过程中改动脚本、配置或样例。
