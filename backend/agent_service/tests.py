@@ -13,6 +13,7 @@ from django.utils import timezone
 from account.models import User
 from knowledge.tests import make_user, make_point, make_problem
 from knowledge.models import ProblemKnowledge
+from learning.test_support import install_test_case
 from learning.models import LearningPath, LearningPathStep
 from submission.models import Submission
 from utils.contract_api import ContractError
@@ -131,6 +132,7 @@ class Fixture:
         self.user = User.objects.create(username="agent-student")
         self.other = User.objects.create(username="agent-other")
         self.problem = make_problem(self.author, "AGENT1")
+        self.case_dir = install_test_case(self, self.problem)
         self.point = make_point("agent_bfs", self.author)
         ProblemKnowledge.objects.create(problem=self.problem, knowledge_point=self.point, role="primary", weight=1, reviewed_by=self.author)
         with patch("learning.ratings.dispatch_event"):

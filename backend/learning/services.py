@@ -10,10 +10,10 @@ from django.db.models import Avg, Count, Max
 from django.utils import timezone
 
 from account.models import AdminType
-from knowledge.models import KnowledgeDependency, KnowledgePoint, ProblemKnowledge
+from knowledge.models import KnowledgeDependency, KnowledgePoint
 from knowledge.services import knowledge_write
-from submission.models import JudgeStatus, Submission
 from utils.contract_api import ContractError, request_fingerprint, transaction_lock
+from .eligibility import completed, judgeable, recheck, visible_mappings
 from .mastery import EMPTY, summaries
 from .models import (LearningPath, LearningPathStep, LearningRefreshRequest, ProblemKnowledgeRating,
                      StudentKnowledgeState, TeachingAccessEvent, TeachingClass)
@@ -110,15 +110,19 @@ def class_stats(actor, class_id, audit_reason="", request_id=""):
 def path_data(path):
     target = path.target_knowledge
     steps = []
-    for step in path.steps.select_related("knowledge_point", "problem"):
-        problem = step.problem
-        # Visibility can change after generation; never return hidden/contest problem metadata.
-        if problem is not None and (not problem.visible or problem.contest_id is not None):
-            problem = None
+    if target and target.status != "active":
+        fail("PATH_NOT_FOUND", "学习目标已停用，请重新生成路径", 404, retryable=True)
+    for step in recheck(path):
+        if step.knowledge_point.status != "active":
+            fail("PATH_NOT_FOUND", "路径中的知识点已停用，请重新生成路径", 404, retryable=True)
+        problem = step.problem if step.mapped and not step.passed and judgeable(step.problem) else None
+        reason = step.reason_text
+        if step.problem_id and not problem:
+            reason = "已通过该练习。" if step.passed else "练习已不可用，可以先复习知识点或重新生成路径。"
         steps.append({"order": step.step_order, "knowledge_code": step.knowledge_point.code,
                       "knowledge_name": step.knowledge_point.name, "problem_id": problem._id if problem else None,
                       "title": problem.title if problem else None, "problem_rating": float(step.problem_rating) if problem and step.problem_rating is not None else None,
-                      "reason_code": step.reason_code, "reason_text": step.reason_text, "status": step.status})
+                      "reason_code": step.reason_code, "reason_text": reason, "status": step.status})
     return {"path_id": str(path.pk), "algorithm_version": path.algorithm_version, "status": path.status,
             "target": {"knowledge_code": target.code, "name": target.name} if target else None,
             "steps": steps, "generated_time": timestamp(path.generated_time), "expires_time": timestamp(path.expires_time)}
@@ -144,16 +148,11 @@ def refresh_path(user_id, target_code=None, key=None):
             if previous:
                 if previous.fingerprint != fingerprint:
                     fail("REFRESH_CONFLICT", "幂等键已用于不同请求", 409)
-                # Re-read visibility for replay; snapshot identity is stable, secret metadata is not.
-                replay = dict(previous.response)
-                from problem.models import Problem
-                visible = set(Problem.objects.filter(contest__isnull=True, visible=True,
-                                                     _id__in=[step["problem_id"] for step in replay["steps"] if step["problem_id"]]).values_list("_id", flat=True))
-                replay["steps"] = [dict(step) for step in replay["steps"]]
-                for step in replay["steps"]:
-                    if step["problem_id"] and step["problem_id"] not in visible:
-                        step.update(problem_id=None, title=None, problem_rating=None)
-                return replay
+                # Resolve the original primary keys, never a different problem reusing a display ID.
+                path = LearningPath.objects.select_related("target_knowledge").filter(user_id=user_id, pk=previous.response["path_id"]).first()
+                if not path:
+                    fail("PATH_NOT_FOUND", "原学习路径已失效，请重新生成", 404, retryable=True)
+                return path_data(path)
         points = {x.pk: x for x in KnowledgePoint.objects.filter(status="active")}
         by_code = {x.code: x for x in points.values()}
         target = by_code.get(target_code) if target_code else None
@@ -191,15 +190,13 @@ def refresh_path(user_id, target_code=None, key=None):
                     visiting.add(pk)
                     stack.append((pk, True))
                     stack.extend((pre, False) for pre in reversed(prerequisites[pk]))
-        accepted = set(Submission.objects.filter(user_id=user_id, result=JudgeStatus.ACCEPTED).values_list("problem_id", flat=True))
-        mappings = list(ProblemKnowledge.objects.filter(knowledge_point_id__in=ordered, review_status="approved",
-                                                        problem__contest__isnull=True, problem__visible=True).select_related("problem"))
+        accepted = completed(user_id).values("problem_id")
+        mappings = (visible_mappings().filter(knowledge_point_id__in=ordered[:5])
+                    .exclude(problem_id__in=accepted).select_related("problem"))
         problem_ratings = {(x.problem_id, x.knowledge_point_id): x.rating for x in ProblemKnowledgeRating.objects.filter(knowledge_point_id__in=ordered)}
         candidates = defaultdict(list)
         for mapping in mappings:
             problem = mapping.problem
-            if problem.pk in accepted or not problem.test_case_id or not problem.test_case_score or not problem.languages or (problem.spj and not problem.spj_compile_ok):
-                continue
             rating = problem_ratings.get((problem.pk, mapping.knowledge_point_id), Decimal({"Low": "1000", "Mid": "1200", "High": "1500"}.get(problem.difficulty, "1200")))
             state = states.get(mapping.knowledge_point_id)
             student_rating = state.rating if state else Decimal("1200")
@@ -212,8 +209,8 @@ def refresh_path(user_id, target_code=None, key=None):
                                            reason_summary={"target": target_code, "prerequisites_first": True, "max_steps": 5})
         used = set()
         for pk in ordered[:5]:
-            options = [x for x in candidates[pk] if x[2].pk not in used]
-            chosen = min(options, key=lambda x: (x[0], x[1])) if options else None
+            options = sorted(candidates[pk], key=lambda x: (x[0], x[1]))
+            chosen = next((x for x in options if x[2].pk not in used and judgeable(x[2])), None)
             if chosen:
                 used.add(chosen[2].pk)
             prerequisite = target and pk != target.pk

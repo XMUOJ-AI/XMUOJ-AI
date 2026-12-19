@@ -1,0 +1,63 @@
+"""Check current recommendation prerequisites without reading any answer content."""
+import json
+from pathlib import Path
+import re
+
+from django.conf import settings
+from django.db.models import Exists, OuterRef
+
+from knowledge.models import ProblemKnowledge
+from options.options import SysOptions
+from submission.models import JudgeStatus, Submission
+
+
+def completed(user_id):
+    return Submission.objects.filter(user_id=user_id, contest__isnull=True, result=JudgeStatus.ACCEPTED)
+
+
+def visible_mappings():
+    return ProblemKnowledge.objects.filter(review_status="approved", knowledge_point__status="active",
+                                           problem__contest__isnull=True, problem__visible=True)
+
+
+def recheck(path):
+    mappings = visible_mappings().filter(knowledge_point_id=OuterRef("knowledge_point_id"), problem_id=OuterRef("problem_id"))
+    passed = completed(path.user_id).filter(problem_id=OuterRef("problem_id"))
+    return (path.steps.select_related("knowledge_point", "problem")
+            .annotate(mapped=Exists(mappings), passed=Exists(passed)))
+
+
+def judgeable(problem):
+    if not isinstance(problem.languages, list) or not any(lang in SysOptions.language_names for lang in problem.languages):
+        return False
+    if problem.spj and not (problem.spj_compile_ok and problem.spj_code and problem.spj_version and
+                            any(lang["name"] == problem.spj_language for lang in SysOptions.spj_languages)):
+        return False
+    scores = problem.test_case_score
+    if not scores or not isinstance(scores, list) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", problem.test_case_id):
+        return False
+    folder = Path(settings.TEST_CASE_DIR) / problem.test_case_id
+    info = folder / "info"
+    try:
+        if folder.is_symlink() or info.is_symlink() or not info.is_file() or info.stat().st_size > 8 * 1024 * 1024:
+            return False
+        manifest = json.loads(info.read_bytes())
+        cases = manifest["test_cases"]
+        if manifest["spj"] is not problem.spj or not isinstance(cases, dict) or len(cases) != len(scores):
+            return False
+        for index, score in enumerate(scores, 1):
+            case = cases[str(index)]
+            if not problem.spj and not re.fullmatch("[0-9a-fA-F]{32}", case["stripped_output_md5"]):
+                return False
+            if problem.rule_type == "OI" and (type(score["score"]) is not int or score["score"] < 0):
+                return False
+            for kind in (("input",) if problem.spj else ("input", "output")):
+                name = f"{index}.{'in' if kind == 'input' else 'out'}"
+                if score[kind+"_name"] != name or case[kind+"_name"] != name:
+                    return False
+                target = folder / name
+                if target.is_symlink() or not target.is_file() or target.stat().st_size != case[kind+"_size"]:
+                    return False
+        return True
+    except (OSError, TypeError, ValueError, KeyError, RecursionError):
+        return False

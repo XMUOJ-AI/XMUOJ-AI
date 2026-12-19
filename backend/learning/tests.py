@@ -13,6 +13,7 @@ from knowledge.models import KnowledgeDependency, KnowledgePoint, ProblemKnowled
 from knowledge.tests import make_point, make_problem, make_user
 from submission.models import Submission
 from . import ratings, services
+from .test_support import install_test_case
 from .models import (LearningPath, LearningRefreshRequest, LearningSubmissionEvent, ProblemKnowledgeRating,
                      RatingHistory, StudentKnowledgeState, TeachingAccessEvent, TeachingClass,
                      TeachingClassStudent, TeachingClassTeacher)
@@ -27,8 +28,7 @@ class LearningFixture:
         self.point = make_point("bfs", self.author)
         self.pre = make_point("queue", self.author)
         self.problem = make_problem(self.author, "LEARN1")
-        self.problem.test_case_score = [{"input_name": "1.in", "output_name": "1.out", "score": 100}]
-        self.problem.save()
+        self.case_dir = install_test_case(self, self.problem)
         ProblemKnowledge.objects.create(problem=self.problem, knowledge_point=self.point,
                                         role="primary", weight=Decimal("1"), reviewed_by=self.author)
         self.client.force_login(self.student)
@@ -230,11 +230,57 @@ class LearningAPITests(LearningFixture, TestCase):
         self.problem.save()
         data = services.refresh_path(self.student.pk, "bfs")
         self.assertIsNone(data["steps"][0]["problem_id"])
-        self.problem.test_case_score = [{"score": 100}]
+        self.problem.test_case_score = [{"input_name": "1.in", "output_name": "1.out", "score": 100}]
         self.problem.save()
         self.submit()
         data = services.refresh_path(self.student.pk, "bfs")
         self.assertIsNone(data["steps"][0]["problem_id"])
+
+    def test_disk_mapping_and_accepted_rechecked_on_path_reads_and_key_replay(self):
+        def check(key, expected):
+            for data in (services.current_path(self.student.pk), services.refresh_path(self.student.pk, "bfs", key)):
+                step = data["steps"][0]
+                self.assertEqual(step["problem_id"], expected)
+                if not expected:
+                    self.assertIsNone(step["title"])
+                    self.assertIsNone(step["problem_rating"])
+
+        services.refresh_path(self.student.pk, "bfs", "disk")
+        check("disk", "LEARN1")
+        output = self.case_dir/"1.out"
+        output.unlink()
+        check("disk", None)
+        self.assertIsNone(services.refresh_path(self.student.pk, "bfs")["steps"][0]["problem_id"])
+        output.symlink_to("1.in")
+        self.assertIsNone(services.refresh_path(self.student.pk, "bfs")["steps"][0]["problem_id"])
+        output.unlink()
+        output.write_bytes(b"truncated or stale")
+        self.assertIsNone(services.refresh_path(self.student.pk, "bfs")["steps"][0]["problem_id"])
+        output.write_bytes(b"1\n")
+        services.refresh_path(self.student.pk, "bfs", "available")
+        check("available", "LEARN1")
+        self.submit()
+        check("available", None)
+        Submission.objects.update(result=-1)
+        ProblemKnowledge.objects.filter(problem=self.problem).delete()
+        check("available", None)
+        self.point.status = "deprecated"
+        self.point.save()
+        self.call("get", "recommendation/path", expected=404)
+        self.call("post", "recommendation/refresh", {"target_knowledge_code": "bfs"}, expected=404, HTTP_IDEMPOTENCY_KEY="available")
+
+    def test_invalid_manifest_and_unsupported_language_excluded(self):
+        def unavailable():
+            self.assertIsNone(services.refresh_path(self.student.pk, "bfs")["steps"][0]["problem_id"])
+
+        self.problem.languages = ["unconfigured"]
+        self.problem.save()
+        unavailable()
+        self.problem.languages = ["Python3"]
+        self.problem.save()
+        for content in ("not json", "{}", "[]", '{"spj":false,"test_cases":{"1":{}}}'):
+            (self.case_dir/"info").write_text(content)
+            unavailable()
 
     def test_teacher_is_membership_scoped_not_global_admin(self):
         klass = TeachingClass.objects.create(code="c1", name="Class", created_by=self.author, status="active")
