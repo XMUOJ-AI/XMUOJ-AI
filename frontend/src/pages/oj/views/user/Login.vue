@@ -62,7 +62,7 @@
             {validator: CheckRequiredTFA, trigger: 'blur'}
           ],
           password: [
-            {required: true, trigger: 'change', min: 6, max: 20}
+            {required: true, trigger: 'change'}
           ]
         }
       }

@@ -54,7 +54,7 @@
   export default {
     mixins: [FormMixin],
     data () {
-      const oldPasswordCheck = [{required: true, trigger: 'blur', min: 6, max: 20}]
+      const oldPasswordCheck = [{required: true, trigger: 'blur'}]
       const tfaCheck = [{required: true, trigger: 'change'}]
       const CheckAgainPassword = (rule, value, callback) => {
         if (value !== this.formPassword.new_password) {
@@ -102,7 +102,7 @@
         rulePassword: {
           old_password: oldPasswordCheck,
           new_password: [
-            {required: true, trigger: 'blur', min: 6, max: 20},
+            {required: true, trigger: 'blur', min: 6},
             {validator: CheckNewPassword, trigger: 'blur'}
           ],
           again_password: [

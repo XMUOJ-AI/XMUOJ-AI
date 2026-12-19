@@ -117,7 +117,7 @@
             {validator: CheckEmailNotExist, trigger: 'blur'}
           ],
           password: [
-            {required: true, trigger: 'blur', min: 6, max: 20},
+            {required: true, trigger: 'blur', min: 6},
             {validator: CheckPassword, trigger: 'blur'}
           ],
           passwordAgain: [
