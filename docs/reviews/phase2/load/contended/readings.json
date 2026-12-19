@@ -1,0 +1,85 @@
+{
+  "active_seconds": 1.64,
+  "attempts": {
+    "readings": 60
+  },
+  "automatic_provider_attempts": 0,
+  "automatic_runs": 0,
+  "errors": {},
+  "exercise_pool": 25,
+  "failed": 0,
+  "failure_rate": 0.0,
+  "machine": {
+    "arch": "aarch64",
+    "average_cpu_busy_pct": 80.91,
+    "cgroup_events_delta": {
+      "backend": {
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0
+      },
+      "encoder": {
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0
+      },
+      "judge": {
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0
+      },
+      "oj-postgres": {
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0
+      },
+      "oj-redis": {
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0
+      }
+    },
+    "cgroup_peak_current_MiB": {
+      "backend": 298.1,
+      "encoder": 72.8,
+      "judge": 48.45,
+      "oj-postgres": 151.26,
+      "oj-redis": 5.55
+    },
+    "container_restart_counts": {
+      "backend": 0,
+      "encoder": 0,
+      "judge": 0,
+      "oj-postgres": 0,
+      "oj-redis": 0
+    },
+    "cpus": 2,
+    "elapsed_including_setup_s": 2.8,
+    "max_sample_gap_s": 1.001,
+    "memory_MiB": 3905.91,
+    "minutes_including_setup": [],
+    "peak_swap_MiB": 0.0,
+    "peak_used_MiB": 896.18,
+    "sample_seconds": 1,
+    "samples": 3,
+    "swap_total_MiB": 0.0,
+    "vm_delta": {
+      "oom_kill": 0,
+      "pswpin": 0,
+      "pswpout": 0
+    }
+  },
+  "mode": "readings",
+  "ms": {
+    "readings": {
+      "max": 239.79,
+      "n": 60,
+      "p50": 101.41,
+      "p95": 181.18,
+      "p99": 239.79
+    }
+  },
+  "requests": 60,
+  "sessions": 4,
+  "setup_s": 0.81
+}

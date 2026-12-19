@@ -1,0 +1,79 @@
+{
+  "total": 60,
+  "unique_students": 60,
+  "matrix": [
+    {
+      "expected": 0,
+      "actual": 0,
+      "count": 37
+    },
+    {
+      "expected": -1,
+      "actual": -1,
+      "count": 20
+    },
+    {
+      "expected": 0,
+      "actual": 2,
+      "count": 3
+    }
+  ],
+  "history": 60,
+  "processed": 60,
+  "done": 60,
+  "automatic_runs": 0,
+  "provider_calls": 0,
+  "exceptions": [
+    {
+      "problem": "PREFIX",
+      "expected": 0,
+      "result": 2,
+      "limit": 1000,
+      "cases": 15,
+      "max_case_wall_ms": 3735,
+      "max_case_cpu_ms": 256,
+      "cases_by_result": {
+        "0": 13,
+        "2": 2
+      },
+      "info_fields": [
+        "err",
+        "data"
+      ]
+    },
+    {
+      "problem": "TREE",
+      "expected": 0,
+      "result": 2,
+      "limit": 1000,
+      "cases": 14,
+      "max_case_wall_ms": 3498,
+      "max_case_cpu_ms": 128,
+      "cases_by_result": {
+        "0": 11,
+        "2": 3
+      },
+      "info_fields": [
+        "err",
+        "data"
+      ]
+    },
+    {
+      "problem": "SEATS",
+      "expected": 0,
+      "result": 2,
+      "limit": 1000,
+      "cases": 15,
+      "max_case_wall_ms": 3250,
+      "max_case_cpu_ms": 109,
+      "cases_by_result": {
+        "0": 14,
+        "2": 1
+      },
+      "info_fields": [
+        "err",
+        "data"
+      ]
+    }
+  ]
+}

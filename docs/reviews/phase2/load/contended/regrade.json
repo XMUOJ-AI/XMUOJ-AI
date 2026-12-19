@@ -1,0 +1,38 @@
+{
+  "submissions": 60,
+  "history": 60,
+  "processed": 60,
+  "accepted": 40,
+  "wrong": 20,
+  "results": [
+    {
+      "problem": "XMUOJ-PREFIX",
+      "previous": 2,
+      "revision": 3,
+      "after": 0,
+      "max_case_cpu_ms": 9,
+      "max_case_wall_ms": 13,
+      "active_scores": 1
+    },
+    {
+      "problem": "XMUOJ-SEATS",
+      "previous": 2,
+      "revision": 3,
+      "after": 0,
+      "max_case_cpu_ms": 107,
+      "max_case_wall_ms": 690,
+      "active_scores": 1
+    },
+    {
+      "problem": "XMUOJ-TREE",
+      "previous": 2,
+      "revision": 3,
+      "after": 0,
+      "max_case_cpu_ms": 63,
+      "max_case_wall_ms": 286,
+      "active_scores": 1
+    }
+  ],
+  "automatic_runs": 0,
+  "provider_calls": 0
+}
