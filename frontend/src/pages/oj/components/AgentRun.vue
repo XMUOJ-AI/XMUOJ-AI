@@ -6,7 +6,7 @@
       <template v-if="request.service_type === 'code_explanation'">
         <p>{{ result.summary }}</p>
         <section v-for="(item, index) in result.sections" :key="index"><h4>{{ item.title }}</h4><p>{{ item.explanation }}</p><small v-if="item.code_refs.length">代码位置：{{ item.code_refs.join('、') }}</small></section>
-        <p v-if="result.complexity.time === '待验证' && result.complexity.space === '待验证'" class="notice">复杂度待验证，先核对判题未通过的原因。</p>
+        <p v-if="result.complexity.time === '待验证' && result.complexity.space === '待验证'" class="notice">复杂度待验证，可先手推一次最小样例。</p>
         <template v-else><h4>复杂度</h4><p>时间 {{ result.complexity.time }} · 空间 {{ result.complexity.space }}</p></template>
         <ul><li v-for="item in result.complexity.assumptions" :key="item">{{ item }}</li></ul>
         <h4 v-if="result.improvement_directions.length">改进方向</h4><ul><li v-for="item in result.improvement_directions" :key="item">{{ item }}</li></ul>
@@ -16,14 +16,15 @@
       </template>
       <template v-else-if="request.service_type === 'learning_review'">
         <h4>AI 复习建议</h4><p>{{ result.overview }}</p>
-        <p class="notice">资料原文「{{ result.quote }}」</p><p>{{ result.next_action }}</p>
+        <p class="notice">站内资料原文「{{ result.quote }}」</p><p>{{ result.next_action }}</p>
       </template>
       <template v-else><p>{{ result.focus }}</p><p>{{ result.question }}</p></template>
       <AgentRating v-if="request.service_type !== 'socratic_hint'" :run-id="attempt.runId" />
     </template>
-    <Button v-if="!result" type="primary" :loading="busy" :disabled="disabled || busy" @click="generate">{{ attempt.runId ? '继续查看' : error ? '重试本次请求' : label }}</Button>
+    <p v-if="unavailable" class="notice">当前未启用 AI 生成。你可以直接按页面上的练习建议继续。</p>
+    <Button v-else-if="!result" type="primary" :loading="busy" :disabled="disabled || busy" @click="generate">{{ attempt.runId ? '继续查看' : error ? '重试本次请求' : label }}</Button>
     <Button v-if="error && !busy && attempt.key" type="text" @click="reset">放弃本次等待</Button>
-    <p class="notice">仅在点击后生成；由服务端检查权限与资料，结果供学习参考。</p>
+    <p v-if="!unavailable" class="notice">{{ notice }}</p>
   </section>
 </template>
 <script>
@@ -34,13 +35,23 @@
     props: { request: { type: Object, required: true }, disabled: Boolean, label: { type: String, default: '生成解释' } },
     emits: ['busy', 'pending', 'succeeded'],
     data () { return { attempt: {}, busy: false, error: '', result: null, status: '', sequence: 0, alive: true } },
-    computed: { identity () { return JSON.stringify([this.$store.getters.user.id, this.request]) } },
+    computed: {
+      identity () { return JSON.stringify([this.$store.getters.user.id, this.request, this.mode]) },
+      mode () { return this.$store.getters.website?.generation },
+      unavailable () { return this.mode === 'disabled' && this.request.service_type !== 'code_explanation' },
+      notice () {
+        if (this.mode === 'development') return '仅在点击后交给本机开发模型处理，结果供学习参考。'
+        if (this.request.service_type === 'code_explanation') return '点击后在站内按判题结果和关键词自查，源码不会发送给外部模型。'
+        if (this.mode === 'anonymous') return '点击后只向外部模型提供匿名类别、统计或步骤。你的原文、代码和课程资料留在站内。'
+        return '点击后才会请求生成，结果供学习参考。'
+      }
+    },
     watch: { identity () { this.reset() } },
     beforeUnmount () { this.alive = false; this.sequence++ },
     methods: {
       reset () { this.sequence++; this.attempt = {}; this.busy = false; this.error = ''; this.result = null; this.$emit('busy', false); this.$emit('pending', false) },
       async generate () {
-        if (this.busy || this.disabled || this.result) return
+        if (this.unavailable || this.busy || this.disabled || this.result) return
         const sequence = ++this.sequence
         const identity = this.identity
         const current = () => this.alive && this.sequence === sequence && this.identity === identity

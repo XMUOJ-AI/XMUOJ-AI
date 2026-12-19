@@ -82,6 +82,19 @@ class WebsiteConfigAPITest(APITestCase):
         resp = self.client.get(url)
         self.assertSuccess(resp)
 
+    def test_generation_capability_is_public_without_provider_details_or_side_effects(self):
+        url = self.reverse("website_info_api")
+        with self.settings(AGENT_MODEL_NAME="hidden-model", AGENT_MODEL_URL="https://model.example.org/api",
+                           AGENT_MODEL_SCOPE="external", AGENT_MODEL_API_KEY="never-display-this", AGENT_DAILY_CALL_LIMIT=0), \
+                mock.patch("agent_service.provider.post_json") as send:
+            self.assertEqual(self.client.get(url).json()["data"]["generation"], "disabled")
+            with self.settings(AGENT_DAILY_CALL_LIMIT=2):
+                response = self.client.get(url).json()
+                self.assertEqual(response["data"]["generation"], "anonymous")
+                for secret in ("hidden-model", "model.example.org", "never-display-this"):
+                    self.assertNotIn(secret, str(response))
+            send.assert_not_called()
+
 
 class JudgeServerHeartbeatTest(APITestCase):
     def setUp(self):

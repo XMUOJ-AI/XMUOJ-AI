@@ -59,7 +59,7 @@
         </div>
       </Panel>
       <!--problem main end-->
-      <ProblemGuidance :problem-id="$route.params.problemID" :contest-id="$route.params.contestID"></ProblemGuidance>
+      <ProblemGuidance :submission="result" :problem-id="$route.params.problemID" :contest-id="$route.params.contestID"></ProblemGuidance>
       <Card :padding="20" id="submit-code" dis-hover>
         <CodeMirror v-model:value="code"
                     :languages="problem.languages"

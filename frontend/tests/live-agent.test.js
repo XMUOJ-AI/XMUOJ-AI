@@ -185,3 +185,46 @@ test('guidance enforces waiting and level limits while retaining real hint text'
   transport.mockResolvedValue(reply({ ...conversation, hint_level: 3 }))
   vm.acceptHint(hint); await flushPromises(); expect(vm.history[0].result).toEqual(hint); expect(vm.thought).toBe(''); expect(vm.exhausted).toBe(true)
 })
+test('countdown, repeated failures and dismissing the reminder never request generation', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  const ctx = context()
+  ctx.store.getters.website = { generation: 'anonymous' }
+  transport.mockResolvedValueOnce(reply({ problem_id: '1002', service_type: 'socratic_hint', conversation_id: 'conversation-1',
+    hint_level: 0, max_hint_level: 3, status: 'active', hint_available_time: new Date(Date.now() + 180000).toISOString() }))
+  const wrapper = mount(LiveGuidance, { props: { problemId: '1002' }, global: {
+    mocks: { $store: ctx.store }, stubs: { Alert: true, Button: { template: '<button><slot /></button>' } }
+  } })
+  try {
+    await flushPromises()
+    await wrapper.find('textarea').setValue('我准备先找一个最小样例')
+    for (const id of ['a', 'a', 'b']) await wrapper.setProps({ submission: { id, user_id: 1, result: -1 } })
+    expect(wrapper.find('aside').exists()).toBe(false)
+    await wrapper.setProps({ submission: { id: 'c', user_id: 1, result: 1 } })
+    expect(wrapper.find('aside').exists()).toBe(true)
+    await wrapper.find('aside button').trigger('click')
+    expect(wrapper.find('aside').exists()).toBe(false)
+    vi.advanceTimersByTime(181000); await nextTick()
+    expect(wrapper.vm.canRequest).toBe(true)
+    expect(transport.mock.calls.map(([req]) => req.url)).toEqual(['agent/v1/conversations'])
+    const question = { hint_level: 1, focus: '理解题意', question: '你需要求出什么？', contains_full_solution: false }
+    transport.mockResolvedValueOnce(reply(run('succeeded', { service_type: 'socratic_hint', result: question })))
+    const button = wrapper.find('.agent-run button')
+    await Promise.all([button.trigger('click'), button.trigger('click')])
+    await flushPromises()
+    expect(transport.mock.calls.filter(([req]) => req.url === 'agent/v1/runs')).toHaveLength(1)
+  } finally { wrapper.unmount(); vi.useRealTimers() }
+})
+
+test('disabled generation keeps local checks available and suppresses model requests', async () => {
+  const ctx = context(); ctx.store.getters.website = { generation: 'disabled' }
+  const guidance = logic(LiveGuidance, { problemId: '1002' }, ctx)
+  const explanation = logic(AgentRun, { request: { service_type: 'learning_path_explanation', path_id: 'path-1' } }, ctx)
+  await explanation.generate()
+  expect(guidance.enabled).toBe(false)
+  expect(transport).not.toHaveBeenCalled()
+  const checks = logic(AgentRun, { request }, ctx)
+  transport.mockResolvedValueOnce(reply(run('succeeded')))
+  await checks.generate()
+  expect(checks.result).toEqual(result)
+  expect(transport).toHaveBeenCalledTimes(1)
+})

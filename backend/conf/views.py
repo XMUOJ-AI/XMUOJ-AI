@@ -13,6 +13,7 @@ from django.utils import timezone
 from requests.exceptions import RequestException
 
 from account.decorators import super_admin_required
+from agent_service import policy
 from account.models import User
 from contest.models import Contest
 from judge.dispatcher import process_pending_task, sync_judge_server_tasks
@@ -81,6 +82,8 @@ class WebsiteConfigAPI(APIView):
         ret = {key: getattr(SysOptions, key) for key in
                ["website_base_url", "website_name", "website_name_shortcut",
                 "website_footer", "allow_register", "submission_list_show_all"]}
+        if request.resolver_match.url_name == "website_info_api":
+            ret["generation"] = ("development" if policy.route("socratic_hint") == "local" else "anonymous") if policy.available() else "disabled"
         return self.success(ret)
 
     @super_admin_required

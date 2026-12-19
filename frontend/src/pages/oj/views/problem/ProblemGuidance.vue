@@ -1,5 +1,5 @@
 <template>
-  <LiveProblemGuidance v-if="!isMock" :problem-id="problemId" :contest-id="contestId" />
+  <LiveProblemGuidance v-if="!isMock" :submission="submission" :problem-id="problemId" :contest-id="contestId" />
   <Card v-else class="problem-guidance" dis-hover :padding="20">
     <template #title><div class="guidance-heading">
       <span><Icon type="ios-lightbulb-outline"></Icon> 解题引导</span>
@@ -59,6 +59,7 @@
     name: 'ProblemGuidance',
     components: { LiveProblemGuidance },
     props: {
+      submission: Object,
       problemId: { type: [String, Number], default: null },
       contestId: { type: [String, Number], default: null }
     },

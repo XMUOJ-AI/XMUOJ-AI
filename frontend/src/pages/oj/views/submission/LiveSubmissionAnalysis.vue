@@ -1,7 +1,7 @@
 <template>
   <details class="live-analysis"><summary>提交代码解读</summary>
     <p v-if="state !== 'idle'">{{ message }}</p>
-    <AgentRun v-else :key="contextKey" :request="request" label="生成本次提交解读" />
+    <AgentRun v-else :key="contextKey" :request="request" :label="$store.getters.website?.generation === 'development' ? '生成本次提交解读' : '查看本次提交自查建议'" />
   </details>
 </template>
 <script>

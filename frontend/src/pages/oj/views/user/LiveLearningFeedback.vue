@@ -30,7 +30,7 @@
             <blockquote><strong>{{ topic.source.title }}</strong><p>{{ topic.source.excerpt }}</p></blockquote>
             <AgentRun v-if="report.model_available && topic.source.excerpt.trim().length >= 8"
               :request="{ service_type: 'learning_review', knowledge_code: topic.code, review_version: report.version }"
-              label="结合资料生成复习建议" />
+              label="按练习记录生成复习建议" />
             <p v-else class="note">当前无法生成 AI 建议，可以先按上面的资料复习。</p>
           </template>
           <p v-else class="note">暂时没有可引用的课程资料，可从知识点详情查看前置知识和关联题目。</p>
