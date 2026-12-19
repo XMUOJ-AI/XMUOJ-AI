@@ -24,6 +24,7 @@ def require(condition, label):
 
 def check(name, data):
     students, requests, submissions, accepted, minutes = SCENARIOS[name]
+    require(not data.get("audit_failed"), name+" incomplete audit")
     require((data["mode"], data["sessions"], data["requests"]) == (name, students, requests), name+" workload")
     require(data["attempts"] == REQUESTS[name], name+" request mix")
     require(not any(data[key] for key in ("failed", "errors", "automatic_runs", "automatic_provider_attempts")), name+" request integrity")
@@ -47,6 +48,11 @@ def check(name, data):
         require(sum(m["n_ordinary"] for m in buckets) == reads and
                 sum(m["n_refresh"] for m in buckets) == counts["refresh"], name+" bucket totals")
     if submissions:
+        # Earlier measurements predate practice request keys.
+        if "receipts" in data:
+            require(data["receipts"] == {"requested": submissions, "stored": submissions,
+                                         "acknowledged": submissions, "stored_without_response": 0,
+                                         "missing_or_different": 0}, name+" practice receipts")
         ceiling = data.get("judge_slot_ceiling", 0)
         require(type(ceiling) is int and ceiling >= 0, name+" invalid slot limit")
         if ceiling:

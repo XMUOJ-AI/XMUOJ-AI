@@ -48,3 +48,14 @@ class TimelineTest(unittest.TestCase):
                 target[keys[-1]] = value
                 with self.assertRaises(ValueError):
                     page(self.template, bundle)
+
+    def test_export_rejects_failed_audits_and_unconfirmed_practice_attempts(self):
+        bundle = deepcopy(self.reports)
+        bundle["burst"]["receipts"] = {"requested": 60, "stored": 60, "acknowledged": 59,
+                                       "stored_without_response": 1, "missing_or_different": 0}
+        with self.assertRaisesRegex(ValueError, "practice receipts"):
+            page(self.template, bundle)
+        bundle["burst"]["receipts"].update(acknowledged=60, stored_without_response=0)
+        bundle["mixed"]["audit_failed"] = "AssertionError"
+        with self.assertRaisesRegex(ValueError, "incomplete audit"):
+            page(self.template, bundle)

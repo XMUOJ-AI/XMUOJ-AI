@@ -8,6 +8,7 @@ import math
 import sys
 from threading import Barrier
 import time
+from uuid import uuid4
 
 from common import api, student, wait
 from submissions import PROGRAMS, SUPPLEMENT, wrong
@@ -18,7 +19,8 @@ from agent_service.models import AgentRun, ProviderAttempt
 from agent_service.policy import available
 from conf.models import JudgeServer
 from problem.models import Problem
-from submission.models import Submission
+from submission.models import PracticeReceipt, Submission
+from utils.contract_api import request_fingerprint
 from judge.models import JudgeDispatch
 from learning.models import LearningSubmissionEvent, RatingHistory, StudentKnowledgeState
 from markers import intervals, markers
@@ -57,6 +59,7 @@ class Participant:
         self.errors = Counter()
         self.calls = Counter()
         self.sent = {}
+        self.attempts = {}
         self.last = None
 
     def measure(self, label, endpoint, body=None, **params):
@@ -90,8 +93,10 @@ class Participant:
     def submit(self, choices, cycle):
         code, problem_id = choices[(self.index+cycle) % len(choices)]
         correct = (self.index+cycle) % 3 != 0
+        key = str(uuid4())
         data = self.measure("submit", "submission", {"language": "Python3", "problem_id": problem_id,
-                                                     "code": ALL_PROGRAMS[code] if correct else wrong(code)})
+                                                     "code": ALL_PROGRAMS[code] if correct else wrong(code)}, key=key)
+        self.attempts[request_fingerprint([self.uid, key])] = data["submission_id"] if data else None
         if data:
             self.last = data["submission_id"]
             self.sent[self.last] = (self.uid, problem_id, 0 if correct else -1)
@@ -130,6 +135,19 @@ def exercise_burst(p, barrier, choices):
         p.measure(label, endpoint, body, **query)
     barrier.wait(timeout=45)
     p.submit(choices, 0)
+
+
+def receipt_counts(people):
+    # Failed HTTP requests can still commit. Never retry during a timed workload.
+    attempts = {key: sid for p in people for key, sid in p.attempts.items()}
+    stored = dict(PracticeReceipt.objects.filter(pk__in=attempts).values_list("pk", "submission_id"))
+    return {
+        "requested": sum(p.calls["submit"] for p in people),
+        "acknowledged": sum(sid is not None for sid in attempts.values()),
+        "stored": len(stored),
+        "stored_without_response": sum(attempts[key] is None for key in stored),
+        "missing_or_different": sum(sid is not None and stored.get(key) != sid for key, sid in attempts.items()),
+    }
 
 
 def audit(people):
@@ -296,14 +314,23 @@ def main():
         if args.mode in ("mixed", "base"):
             result["minutes"] = minutes(people)
         if judge:
-            result.update(audit(people))
-            if settings.JUDGE_SLOTS_PER_SERVER:
-                assert result["queue_peaks"]["judge_slots"] <= settings.JUDGE_SLOTS_PER_SERVER
+            try:
+                receipts = result["receipts"] = receipt_counts(people)
+                assert receipts["requested"] == receipts["stored"] == receipts["acknowledged"]
+                assert not receipts["missing_or_different"] and not receipts["stored_without_response"]
+                result.update(audit(people))
+                if settings.JUDGE_SLOTS_PER_SERVER:
+                    assert result["queue_peaks"]["judge_slots"] <= settings.JUDGE_SLOTS_PER_SERVER
+            except Exception as exc:
+                # Preserve measured latencies and receipt counts without logging database rows.
+                result["audit_failed"] = type(exc).__name__
     for p in people:
         p.client.close()
-    assert (AgentRun.objects.count(), ProviderAttempt.objects.count()) == before
-    result["automatic_runs"], result["automatic_provider_attempts"] = 0, 0
+    result["automatic_runs"] = AgentRun.objects.count() - before[0]
+    result["automatic_provider_attempts"] = ProviderAttempt.objects.count() - before[1]
     print(json.dumps(result, indent=2, sort_keys=True))
+    if any(result.get(k) for k in ("audit_failed", "failed", "automatic_runs", "automatic_provider_attempts")):
+        raise SystemExit("Load check failed. The partial report is diagnostic only.")
 
 
 if __name__ == "__main__":

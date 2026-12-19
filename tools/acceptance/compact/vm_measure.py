@@ -99,9 +99,9 @@ def main():
                 break
             except subprocess.TimeoutExpired:
                 pass
-        output.seek(0)
-        if process.returncode:
+        if process.returncode and not os.fstat(output.fileno()).st_size:
             raise SystemExit(process.returncode)
+        output.seek(0)
         result = json.load(output)
     assert containers(project) == services
     end_cpu = cpu()
@@ -121,6 +121,8 @@ def main():
         "container_restart_counts": dict(zip(services, map(int, restarts))),
     }
     print(json.dumps(result, indent=2, sort_keys=True))
+    if process.returncode:
+        raise SystemExit(process.returncode)
     assert all(v["oom_kill"] == 0 for v in events.values()) and end_vm["oom_kill"] == start_vm["oom_kill"]
 
 
