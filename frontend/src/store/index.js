@@ -11,7 +11,8 @@ const rootState = {
   website: {},
   modalStatus: {
     mode: 'login', // or 'register',
-    visible: false
+    visible: false,
+    returnTo: null
   }
 }
 
@@ -29,12 +30,14 @@ const rootMutations = {
   [types.UPDATE_WEBSITE_CONF] (state, payload) {
     state.website = payload.websiteConfig
   },
-  [types.CHANGE_MODAL_STATUS] (state, {mode, visible}) {
+  [types.CHANGE_MODAL_STATUS] (state, {mode, visible, returnTo}) {
+    if (returnTo !== undefined) state.modalStatus.returnTo = returnTo
     if (mode !== undefined) {
       state.modalStatus.mode = mode
     }
     if (visible !== undefined) {
       state.modalStatus.visible = visible
+      if (!visible) state.modalStatus.returnTo = null
     }
   }
 }

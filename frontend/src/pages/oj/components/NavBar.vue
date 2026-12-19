@@ -95,7 +95,7 @@
       register
     },
     mounted () {
-      this.getProfile()
+      if (!this.isAuthenticated && !this.modalVisible) this.getProfile().catch(() => {})
     },
     methods: {
       ...mapActions(['getProfile', 'changeModalStatus']),

@@ -84,13 +84,10 @@
           }
           api.login(formData).then(res => {
             this.btnLoginLoading = false
+            const destination = this.modalStatus.returnTo
             this.changeModalStatus({visible: false})
             this.getProfile().then(() => {
-              const destination = sessionStorage.getItem('knowledge-return-to')
-              if (destination && destination.startsWith('/knowledge')) {
-                sessionStorage.removeItem('knowledge-return-to')
-                this.$router.push(destination)
-              }
+              if (destination && this.$store.getters.isAuthenticated) return this.$router.replace(destination)
             }).catch(() => {})
             this.$success(this.$i18n.t('m.Welcome_back'))
           }, _ => {
