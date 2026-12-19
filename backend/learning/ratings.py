@@ -4,12 +4,12 @@ from decimal import Decimal, ROUND_HALF_UP, localcontext
 import logging
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from account.models import User
 from knowledge.models import ProblemKnowledge
-from knowledge.services import knowledge_write
+from knowledge.services import knowledge_snapshot
 from submission.models import JudgeStatus, Submission
 from utils.contract_api import request_fingerprint, transaction_lock
 from .models import (LearningPath, LearningSubmissionEvent, ProblemKnowledgeRating,
@@ -56,9 +56,11 @@ def capture_submission(submission):
     # Fresh pending/judging requests need no learning snapshot or graph lock.
     if submission.result not in TERMINAL and not LearningSubmissionEvent.objects.filter(submission_id=submission.pk).exists():
         return None
-    with knowledge_write():
-        transaction_lock("learning_rating", "global")
-        submission = Submission.objects.select_related("problem").get(pk=submission.pk)
+    with knowledge_snapshot():
+        transaction_lock("learning_rating", submission.user_id)
+        submission = Submission.objects.select_related("problem").only(
+            "user_id", "contest_id", "result", "statistic_info", "create_time", "problem__contest_id",
+            "problem__rule_type", "problem__total_score", "problem__difficulty").get(pk=submission.pk)
         if submission.contest_id is not None or submission.problem.contest_id is not None:
             return None
         event = LearningSubmissionEvent.objects.filter(submission=submission).first()
@@ -87,7 +89,8 @@ def capture_submission(submission):
             event.save()
         else:
             mappings = list(ProblemKnowledge.objects.filter(problem=submission.problem,
-                                                            knowledge_point__status="active", review_status="approved").select_related("knowledge_point"))
+                                                            knowledge_point__status="active", review_status="approved")
+                            .select_related("knowledge_point").order_by("knowledge_point_id"))
             weights = sum((mapping.weight for mapping in mappings), D(0))
             snapshot = []
             for mapping in mappings:
@@ -115,9 +118,13 @@ def mastery(rating, failures):
 
 
 def process_event(event_id):
-    with knowledge_write():
-        transaction_lock("learning_rating", "global")
-        event = LearningSubmissionEvent.objects.select_for_update().filter(pk=event_id).first()
+    with knowledge_snapshot():
+        # Capture, replay and redelivery must lock the learner before any event row.
+        user_id = LearningSubmissionEvent.objects.filter(pk=event_id).values_list("user_id", flat=True).first()
+        if user_id is None:
+            return
+        transaction_lock("learning_rating", user_id)
+        event = LearningSubmissionEvent.objects.select_for_update().filter(pk=event_id, user_id=user_id).first()
         if event is None or (event.status == "processed" and event.processed_revision == event.revision):
             return
         replay_user(event.user_id, locked=True)
@@ -125,10 +132,11 @@ def process_event(event_id):
 
 def replay_user(user_id, locked=False):
     if not locked:
-        with knowledge_write():
-            transaction_lock("learning_rating", "global")
+        with knowledge_snapshot():
+            transaction_lock("learning_rating", user_id)
             return replay_user(user_id, locked=True)
-    events = list(LearningSubmissionEvent.objects.filter(user_id=user_id).select_related("submission").order_by("submission__create_time", "submission_id"))
+    events = list(LearningSubmissionEvent.objects.filter(user_id=user_id).select_related("submission")
+                  .only("payload", "revision", "submission__create_time").order_by("submission__create_time", "submission_id"))
     states, repetition = {}, defaultdict(int)
     history = []
     pairs = set(RatingHistory.objects.filter(user_id=user_id).values_list("problem_id", "knowledge_point_id"))
@@ -160,8 +168,6 @@ def replay_user(user_id, locked=False):
     RatingHistory.objects.filter(user_id=user_id).delete()
     RatingHistory.objects.bulk_create(history)
     StudentKnowledgeState.objects.filter(user_id=user_id).exclude(knowledge_point_id__in=states).delete()
-    # Replays remain serialized by the existing graph/rating locks. Batch writes
-    # reduce lock hold time without changing snapshot or cross-user count semantics.
     existing_states = {row.knowledge_point_id: row for row in StudentKnowledgeState.objects.filter(user_id=user_id)}
     created_states, changed_states = [], []
     updated_time = timezone.now()
@@ -182,10 +188,13 @@ def replay_user(user_id, locked=False):
         scope = Q()
         for problem_id, pk in sorted(pairs):
             scope |= Q(problem_id=problem_id, knowledge_point_id=pk)
+        # A shared pair can be updated by many students. Lock in stable order,
+        # then aggregate in a separate READ COMMITTED statement so a waiter
+        # observes the preceding commit, including a withdrawn rejudge.
+        problem_ratings = list(ProblemKnowledgeRating.objects.filter(scope).order_by("problem_id", "knowledge_point_id").select_for_update())
         counts = {(row["problem_id"], row["knowledge_point_id"]): row
                   for row in RatingHistory.objects.filter(scope).values("problem_id", "knowledge_point_id").annotate(
                       total=Count("pk"), accepted=Count("pk", filter=Q(result=0)))}
-        problem_ratings = list(ProblemKnowledgeRating.objects.filter(scope))
         for row in problem_ratings:
             count = counts.get((row.problem_id, row.knowledge_point_id), {"total": 0, "accepted": 0})
             row.attempt_count, row.accepted_count = count["total"], count["accepted"]
@@ -211,7 +220,8 @@ def replay_user(user_id, locked=False):
         else:
             path.status = "active"
         path.save(update_fields=["status"])
-    for event in events:
-        event.status, event.processed_revision, event.error_code = "processed", event.revision, ""
-    LearningSubmissionEvent.objects.bulk_update(events, ["status", "processed_revision", "error_code"])
+    # The per-student lock keeps revisions stable. Do not rewrite every past event.
+    LearningSubmissionEvent.objects.filter(user_id=user_id).exclude(
+        status="processed", processed_revision=F("revision"), error_code=""
+    ).update(status="processed", processed_revision=F("revision"), error_code="")
     return len(history)

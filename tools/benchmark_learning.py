@@ -129,7 +129,8 @@ def scenario(users, problems, number, judge_workers, learning_workers):
     history_counts = [LearningSubmissionEvent.objects.filter(user=user).count() for user in cohort]
     metrics = {key: [] for key in ("commit", "queue", "total", "advisory", "row_lock", "learning",
                                    "knowledge_lock", "rating_lock", "path_lock")}
-    rating_lock_key = int.from_bytes(hashlib.sha256(b"learning_rating:global").digest()[:8], "big", signed=True)
+    rating_lock_keys = {int.from_bytes(hashlib.sha256(f"learning_rating:{user.pk}".encode()).digest()[:8], "big", signed=True)
+                        for user in cohort}
     errors, sql_errors, lock_samples, sql_statements, retries = [], [], [], [], []
     commits, processed = {}, {}
     event_users = {}
@@ -149,7 +150,7 @@ def scenario(users, problems, number, judge_workers, learning_workers):
             elapsed = time.perf_counter() - start
             if "pg_advisory_xact_lock" in sql:
                 metrics["advisory"].append(elapsed)
-                key = "knowledge_lock" if params[0] == KNOWLEDGE_WRITE_LOCK else "rating_lock" if params[0] == rating_lock_key else "path_lock"
+                key = "knowledge_lock" if params[0] == KNOWLEDGE_WRITE_LOCK else "rating_lock" if params[0] in rating_lock_keys else "path_lock"
                 metrics[key].append(elapsed)
             elif "FOR UPDATE" in sql:
                 metrics["row_lock"].append(elapsed)
@@ -307,7 +308,7 @@ def scenario(users, problems, number, judge_workers, learning_workers):
               "profile_from_burst": distribution(profile_total), "learning_job": distribution(metrics["learning"]),
               "advisory_lock_query": distribution(metrics["advisory"]), "row_lock_query": distribution(metrics["row_lock"]),
               "knowledge_graph_lock_query": distribution(metrics["knowledge_lock"]),
-              "learning_global_lock_query": distribution(metrics["rating_lock"]),
+              "learning_student_lock_query": distribution(metrics["rating_lock"]),
               "learning_path_lock_query": distribution(metrics["path_lock"]),
               "postgres_lock_sampling": {"interval_ms": 20, "samples": len(lock_samples),
                                          "max_waiters": max((sum(sample[1].values()) for sample in lock_samples), default=0),
@@ -345,7 +346,7 @@ def main():
     with connection.cursor() as cursor:
         cursor.execute("SELECT version()")
         postgres_version = cursor.fetchone()[0]
-    source_files = ["backend/learning/ratings.py", "backend/learning/signals.py", "backend/judge/dispatcher.py", "backend/judge/tasks.py",
+    source_files = ["backend/knowledge/services.py", "backend/learning/ratings.py", "backend/learning/signals.py", "backend/judge/dispatcher.py", "backend/judge/tasks.py",
                     "backend/submission/models.py", "tools/benchmark_learning.py"]
     report = {"database": "xmuoj_h1", "scope": scope,
               "started_at": timezone.now().isoformat(), "python": platform.python_version(), "postgres": postgres_version,

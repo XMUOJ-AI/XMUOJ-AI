@@ -62,15 +62,27 @@ def get_problem(user, problem_id, lock=False):
         error("NOT_FOUND", "题目不存在或不在权限范围", 404)
 
 
-@contextmanager
 def knowledge_write():
+    return _graph_transaction(shared=False)
+
+
+def knowledge_snapshot():
+    """Keep mappings stable during learning writes without excluding other readers."""
+    return _graph_transaction(shared=True)
+
+
+@contextmanager
+def _graph_transaction(shared):
     try:
         with transaction.atomic():
             if connection.vendor == "postgresql":
                 with connection.cursor() as cursor:
                     cursor.execute("SET LOCAL lock_timeout = '5s'")
                     cursor.execute("SET LOCAL statement_timeout = '30s'")
-                    cursor.execute("SELECT pg_advisory_xact_lock(%s)", [KNOWLEDGE_WRITE_LOCK])
+                    if shared:
+                        cursor.execute("SELECT pg_advisory_xact_lock_shared(%s)", [KNOWLEDGE_WRITE_LOCK])
+                    else:
+                        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [KNOWLEDGE_WRITE_LOCK])
             yield
     except OperationalError as exc:
         if getattr(exc.__cause__, "pgcode", None) in ("55P03", "57014", "40P01", "40001"):

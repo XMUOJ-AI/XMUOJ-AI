@@ -358,6 +358,47 @@ class LearningConcurrencyTests(LearningFixture, TransactionTestCase):
         self.assertEqual(LearningPath.objects.count(), 1)
         self.assertEqual(LearningRefreshRequest.objects.count(), 1)
 
+    def test_learning_snapshots_allow_other_readers_and_exclude_graph_edits(self):
+        from knowledge.services import KNOWLEDGE_WRITE_LOCK, knowledge_snapshot, knowledge_write
+        if connection.vendor != "postgresql":
+            self.skipTest("real PostgreSQL locks required")
+
+        def try_locks():
+            close_old_connections()
+            try:
+                with transaction.atomic(), connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_try_advisory_xact_lock_shared(%s)", [KNOWLEDGE_WRITE_LOCK])
+                    reader = cursor.fetchone()[0]
+                    cursor.execute("SELECT pg_try_advisory_xact_lock(%s)", [KNOWLEDGE_WRITE_LOCK])
+                    return reader, cursor.fetchone()[0]
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with knowledge_snapshot():
+                self.assertEqual(pool.submit(try_locks).result(timeout=5), (True, False))
+            with knowledge_write():
+                self.assertEqual(pool.submit(try_locks).result(timeout=5), (False, False))
+
+    def test_parallel_replays_share_problem_counts_and_rejudge(self):
+        with patch("learning.ratings.dispatch_event"):
+            first = self.submit()
+            second = Submission.objects.create(user_id=self.other.pk, username=self.other.username, problem=self.problem,
+                                               code="private", language="Python3", result=-1)
+        events = list(LearningSubmissionEvent.objects.values_list("pk", flat=True))
+        self.parallel(lambda: ratings.process_event(events.pop()))
+        row = ProblemKnowledgeRating.objects.get()
+        self.assertEqual((row.attempt_count, row.accepted_count), (2, 1))
+        with patch("learning.ratings.dispatch_event"):
+            first.result, second.result = -2, 0
+            first.save()
+            second.save()
+        users = [self.student.pk, self.other.pk]
+        self.parallel(lambda: ratings.replay_user(users.pop()))
+        row.refresh_from_db()
+        self.assertEqual((row.attempt_count, row.accepted_count), (1, 1))
+        self.assertEqual(RatingHistory.objects.get().user_id, self.other.pk)
+
     def test_duplicate_worker_delivery_counts_submission_once(self):
         submission = self.submit()
         event = LearningSubmissionEvent.objects.get(submission=submission)

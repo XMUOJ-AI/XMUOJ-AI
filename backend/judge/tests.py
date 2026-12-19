@@ -323,7 +323,7 @@ class RejudgeIntegrationTests(TransactionTestCase):
         dispatch.assert_not_called()
 
     def test_new_pending_submission_does_not_acquire_learning_graph_lock(self):
-        with patch("learning.ratings.knowledge_write") as graph_lock:
+        with patch("learning.ratings.knowledge_snapshot") as graph_lock:
             self.submission()
         graph_lock.assert_not_called()
 
