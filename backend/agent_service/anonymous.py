@@ -13,9 +13,12 @@ from .tools import VERDICTS, dispatch
 TOPICS = {
     "bfs": "广度优先搜索", "bfs_basic": "广度优先搜索", "dfs": "深度优先搜索", "dfs_basic": "深度优先搜索",
     "graph": "图的表示", "graph_basic": "图的表示", "graph_basics": "图的表示", "queue": "队列", "queue_basic": "队列",
+    "demo_programming_basic": "编程基础", "demo_array": "数组", "demo_stack": "栈", "demo_queue": "队列",
+    "demo_graph": "图的表示", "demo_bfs": "广度优先搜索", "demo_dfs": "深度优先搜索",
     "stack": "栈", "stack_basic": "栈", "recursion": "递归", "array": "数组", "simulation": "模拟",
 }
-REASONS = {"prerequisite_review": "必要前置", "target_practice": "目标练习", "weakness_practice": "巩固练习"}
+REASONS = {"prerequisite_review": "必要前置", "target_practice": "目标练习", "weakness_practice": "巩固练习",
+           "initial_practice": "初次尝试", "continued_practice": "继续练习"}
 INSTRUCTION = ("你是中文编程学习助手。仅有匿名类别和练习统计，未见任何题面、代码、讲义、原始提问或测试点。"
                "不要假称已读，不推测个人特征，不诊断具体错误，不断言掌握。只给简短自然语言引导，"
                "不直接作答，不给程序、完整解法、链接或工具调用。返回符合下列 JSON Schema 的 JSON 对象。")

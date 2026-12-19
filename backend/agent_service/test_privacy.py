@@ -77,6 +77,9 @@ class PrivacyTests(Fixture, TestCase):
                 "student_explanation": "边界 SYNTHETIC_PRIVATE 学生输入 18900000000", "options": {"language": "zh-CN"}}
 
     def test_egress_and_local_restoration_in_both_modes(self):
+        self.point.code = "demo_bfs"
+        self.point.name = "SYNTHETIC_TOPIC_NAME"
+        self.point.save()
         self.sub.code = "SYNTHETIC_CODE"
         self.sub.save()
         self.problem.description = "SYNTHETIC_HIDDEN"
@@ -108,6 +111,8 @@ class PrivacyTests(Fixture, TestCase):
                 for packet in packets:
                     self.assertNotIn("tools", packet)
                     self.assertEqual(packet["response_format"]["type"], "json_object" if mode == "tools" else "json_schema")
+                self.assertEqual(json.loads(packets[0]["messages"][1]["content"])["步骤"][0]["类别"], "广度优先搜索")
+                self.assertEqual(json.loads(packets[1]["messages"][1]["content"])["类别"], "广度优先搜索")
                 self.assertEqual(json.loads(packets[2]["messages"][1]["content"])["关注"], "边界情况")
                 cached = self.create(review)
                 self.assertEqual(cached.cached_from_id, summary.pk)
