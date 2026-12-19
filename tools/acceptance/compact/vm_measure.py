@@ -40,7 +40,7 @@ def group(cid):
 
 def main():
     project, mode, *args = sys.argv[1:]
-    assert re.fullmatch(r"xmuoj-[a-z0-9-]+", project) and mode in ("base", "mixed", "burst", "functional", "readings")
+    assert re.fullmatch(r"xmuoj-[a-z0-9-]+", project) and mode in ("base", "mixed", "burst", "readings")
     services = containers(project)
     assert ("judge" in services) == (mode != "base")
     assert {"backend", "encoder", "oj-redis", "oj-postgres"} <= set(services)
