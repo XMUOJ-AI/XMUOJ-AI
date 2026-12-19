@@ -276,6 +276,7 @@ export const m = {
   Memory_Limit_Exceeded: 'Memory Limit Exceeded',
   Runtime_Error: 'Runtime Error',
   System_Error: 'System Error',
+  Draft_not_saved: 'Your browser could not save this draft. Keep a separate copy of your code.',
   View_this_submission: 'View this submission',
   Judge_refresh_paused: 'Submission saved. Automatic checks paused. Refresh the verdict without resubmitting.',
   Judge_received: 'Submission saved. You can leave this page while judging continues.',

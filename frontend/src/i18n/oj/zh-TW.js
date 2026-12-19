@@ -274,6 +274,7 @@ export const m = {
   Memory_Limit_Exceeded: '超出記憶體空間限制',
   Runtime_Error: 'Runtime Error',
   System_Error: 'System Error',
+  Draft_not_saved: '瀏覽器未能儲存本題草稿，請另行儲存程式碼。',
   View_this_submission: '查看本次提交',
   Judge_refresh_paused: '已儲存提交。自動查詢已暫停，可重新整理評分結果，無需再次提交。',
   Judge_received: '已儲存提交，等待評分時可以離開此頁。',

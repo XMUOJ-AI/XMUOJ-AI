@@ -81,6 +81,7 @@ let active
 afterEach(() => {
   active?.unmount()
   active = null
+  window.localStorage.clear()
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
@@ -153,6 +154,27 @@ test('a busy judge backs off and eventually pauses without resubmitting or polli
   expect(vm.pollPaused).toBe(true)
   expect(api.getSubmission.mock.calls.length).toBeLessThanOrEqual(24)
   expect(api.submitCode).toHaveBeenCalledTimes(1)
+})
+
+test('switching questions cannot submit the previous problem and restores the correct draft on return', async () => {
+  const { vm, route, wrapper } = await ready()
+  const go = async id => {
+    route.value = { name: 'problem-details', params: { problemID: id }, query: {} }
+    await flushPromises()
+  }
+  await go('1002')
+  vm.submitCode()
+  expect(api.submitCode).not.toHaveBeenCalled()
+  expect(vm.code).toBe('')
+  pending.shift()(reply(fixture(2, [])))
+  await flushPromises()
+  await wrapper.setData({ code: 'print(4)' })
+  await go('1001')
+  pending.shift()(reply(fixture(1, [])))
+  await flushPromises()
+  expect(vm.code).toBe('print(3)')
+  vm.submitCode()
+  expect(api.submitCode).toHaveBeenCalledWith(expect.objectContaining({ code: 'print(3)', problem_id: 1 }))
 })
 
 test('an old problem cannot update or restart polling after a route change', async () => {

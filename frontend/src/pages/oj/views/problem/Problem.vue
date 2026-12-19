@@ -61,7 +61,8 @@
       <!--problem main end-->
       <ProblemGuidance :submission="result" :problem-id="$route.params.problemID" :contest-id="$route.params.contestID"></ProblemGuidance>
       <Card :padding="20" id="submit-code" dis-hover>
-        <CodeMirror v-model:value="code"
+        <CodeMirror v-if="problem.id" :key="editorKey"
+                    v-model:value="code"
                     :languages="problem.languages"
                     :language="language"
                     :theme="theme"
@@ -114,7 +115,7 @@
               {{$t('m.Refresh_verdict')}}
             </Button>
             <Button v-else type="warning" icon="edit" :loading="submitting" @click="submitCode"
-                    :disabled="problemSubmitDisabled || submitted"
+                    :disabled="!problem.id || problemSubmitDisabled || submitted"
                     class="fl-right">
               <span v-if="submitting">{{$t('m.Submitting')}}</span>
               <span v-else>{{$t('m.Submit')}}</span>
@@ -238,6 +239,18 @@
   // 只显示这些状态的图形占用
   const filtedStatus = ['-1', '-2', '0', '1', '2', '3', '4', '8']
 
+  const emptyProblem = () => ({
+    title: '',
+    description: '',
+    hint: '',
+    my_status: '',
+    template: {},
+    languages: [],
+    created_by: {username: ''},
+    tags: [],
+    io_mode: {io_mode: 'Standard IO'}
+  })
+
   export default {
     name: 'Problem',
     components: {
@@ -268,19 +281,7 @@
         result: {
           result: 9
         },
-        problem: {
-          title: '',
-          description: '',
-          hint: '',
-          my_status: '',
-          template: {},
-          languages: [],
-          created_by: {
-            username: ''
-          },
-          tags: [],
-          io_mode: {'io_mode': 'Standard IO'}
-        },
+        problem: emptyProblem(),
         pie: pie,
         largePie: largePie,
         // echarts 无法获取隐藏dom的大小，需手动指定
@@ -290,24 +291,38 @@
         }
       }
     },
-    beforeRouteEnter (to, from, next) {
-      let problemCode = storage.get(buildProblemCodeKey(to.params.problemID, to.params.contestID))
-      if (problemCode) {
-        next(vm => {
-          vm.language = problemCode.language
-          vm.code = problemCode.code
-          vm.theme = problemCode.theme
-        })
-      } else {
-        next()
-      }
-    },
     mounted () {
       this.$store.commit(types.CHANGE_CONTEST_ITEM_VISIBLE, {menu: false})
+      this.loadDraft(this.$route.params)
       this.init()
     },
     methods: {
       ...mapActions(['changeDomTitle']),
+      loadDraft ({problemID, contestID}) {
+        this.code = ''
+        let draft
+        try {
+          draft = storage.get(buildProblemCodeKey(problemID, contestID))
+        } catch {
+          return
+        }
+        if (typeof draft?.code !== 'string') return
+        this.language = draft.language
+        this.code = draft.code
+        this.theme = draft.theme
+      },
+      saveDraft ({problemID, contestID}) {
+        if (!this.problem.id || String(this.problem._id) !== String(problemID) || this.contestID !== contestID) return
+        try {
+          storage.set(buildProblemCodeKey(problemID, contestID), {
+            code: this.code,
+            language: this.language,
+            theme: this.theme
+          })
+        } catch {
+          this.$error(this.$i18n.t('m.Draft_not_saved'))
+        }
+      },
       init () {
         const page = ++this.problemEpoch
         this.$Loading.start()
@@ -329,7 +344,7 @@
             this.changePie(problem)
           }
 
-          // 在beforeRouteEnter中修改了, 说明本地有code，无需加载template
+          // Restore a saved draft before falling back to the problem template.
           if (this.code !== '') {
             return
           }
@@ -459,7 +474,7 @@
         schedule()
       },
       submitCode () {
-        if (this.submitting || this.submitted || this.problemSubmitDisabled) return
+        if (!this.problem.id || this.submitting || this.submitted || this.problemSubmitDisabled) return
         if (this.code.trim() === '') {
           this.$error(this.$i18n.t('m.Code_can_not_be_empty'))
           return
@@ -561,6 +576,9 @@
       studentId () {
         return this.$store.getters.user?.id
       },
+      editorKey () {
+        return JSON.stringify([this.studentId, this.contestID, this.problemID])
+      },
       submissionStatus () {
         return {
           text: JUDGE_STATUS[this.result.result]['name'],
@@ -587,11 +605,7 @@
       this.stopSubmissionWatch()
 
       this.$store.commit(types.CHANGE_CONTEST_ITEM_VISIBLE, {menu: true})
-      storage.set(buildProblemCodeKey(this.problem._id, from.params.contestID), {
-        code: this.code,
-        language: this.language,
-        theme: this.theme
-      })
+      this.saveDraft(from.params)
       next()
     },
     watch: {
@@ -602,10 +616,14 @@
         if (this.$route.params.problemID) this.init()
       },
       '$route' (to, from) {
+        if (to.name !== from.name || !to.params.problemID) return
         if (to.params.problemID !== from.params.problemID || to.params.contestID !== from.params.contestID) {
+          this.saveDraft(from.params)
           this.stopSubmissionWatch()
           this.submissionExists = false
-          if (to.params.problemID) this.init()
+          this.problem = emptyProblem()
+          this.loadDraft(to.params)
+          this.init()
         }
       }
     }

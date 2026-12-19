@@ -278,6 +278,7 @@ export const m = {
   Memory_Limit_Exceeded: '内存超限',
   Runtime_Error: '运行时错误',
   System_Error: '系统错误',
+  Draft_not_saved: '浏览器未能保存本题草稿，请另行保存代码。',
   View_this_submission: '查看本次提交',
   Judge_refresh_paused: '提交已保存。自动查询已暂停，可刷新判定，无需重新提交。',
   Judge_received: '提交已保存，等待判题时可以离开本页。',
