@@ -11,6 +11,7 @@ import time
 
 from common import api, student, wait
 from submissions import PROGRAMS, SUPPLEMENT, wrong
+from django.conf import settings
 from django.db import connections
 from django.db.models import Count, Sum
 from agent_service.models import AgentRun, ProviderAttempt
@@ -142,7 +143,22 @@ def audit(people):
     wait(lambda: events.filter(status="processed", revision=1, processed_revision=1).count() == len(ids), "profile drain", seconds=150)
     assert dispatch.filter(status="done").count() == len(ids)
     actual = {s.pk: (s.user_id, s.problem_id, s.result) for s in Submission.objects.filter(pk__in=ids).only("user_id", "problem_id", "result")}
-    assert actual == sent
+    if actual != sent:
+        # Surface timing-related misjudgements without exposing accounts, submissions, programs or test inputs.
+        differences = [(key, row[2]) for key, row in sent.items() if row != actual.get(key)]
+        records = []
+        for key, expected in differences:
+            sub = Submission.objects.filter(pk=key).select_related("problem").first()
+            if not sub:
+                records.append({"expected": expected, "missing": True})
+                continue
+            details = (sub.info or {}).get("data") or []
+            cases = [case for case in details if isinstance(case, dict)] if isinstance(details, list) else []
+            records.append({"problem": sub.problem._id, "expected": expected, "actual": sub.result,
+                            "max_cpu_ms": max((case["cpu_time"] for case in cases), default=None),
+                            "max_wall_ms": max((case["real_time"] for case in cases), default=None)})
+        info(json.dumps({"verdict_mismatches": records}))
+        raise AssertionError("Recorded verdicts differ from known programs")
     history = RatingHistory.objects.filter(submission_id__in=ids)
     assert history.count() == len(ids) == history.values("submission_id").distinct().count()
     assert all(sent[key] == (uid, problem, verdict) for key, uid, problem, verdict in
@@ -167,6 +183,7 @@ def audit(people):
 def queue_depth():
     counts = dict(JudgeDispatch.objects.filter(status__in=("running", "queued")).values_list("status").annotate(n=Count("pk")))
     return {"queued": counts.get("queued", 0), "running": counts.get("running", 0),
+            "judge_slots": JudgeServer.objects.values_list("task_number", flat=True).get(),
             "learning_waiting": LearningSubmissionEvent.objects.exclude(status="processed").count()}
 
 
@@ -213,7 +230,7 @@ def workload(people, choices, mode, seconds):
                 break
             time.sleep(.25)
     return {"active_seconds": round(active, 2), "drain_seconds": round(time.monotonic()-start-active, 2),
-            "queue_peaks": {key: peaks[key] for key in ("queued", "running", "learning_waiting")}}
+            "queue_peaks": {key: peaks[key] for key in ("queued", "running", "judge_slots", "learning_waiting")}}
 
 
 def minutes(people):
@@ -270,7 +287,8 @@ def main():
     assert len({p.uid for p in people}) == size
     setup = round(time.monotonic()-setup, 2)
     info(f"{size} sessions ready in {setup}s")
-    result = {"mode": args.mode, "sessions": size, "setup_s": setup, "exercise_pool": len(choices)}
+    result = {"mode": args.mode, "sessions": size, "setup_s": setup, "exercise_pool": len(choices),
+              "judge_slot_ceiling": settings.JUDGE_SLOTS_PER_SERVER}
     judge = args.mode in ("mixed", "burst")
     with markers() if judge else nullcontext():
         result.update(workload(people, choices, args.mode, args.seconds))
@@ -279,6 +297,8 @@ def main():
             result["minutes"] = minutes(people)
         if judge:
             result.update(audit(people))
+            if settings.JUDGE_SLOTS_PER_SERVER:
+                assert result["queue_peaks"]["judge_slots"] <= settings.JUDGE_SLOTS_PER_SERVER
     for p in people:
         p.client.close()
     assert (AgentRun.objects.count(), ProviderAttempt.objects.count()) == before

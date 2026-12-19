@@ -47,6 +47,10 @@ def check(name, data):
         require(sum(m["n_ordinary"] for m in buckets) == reads and
                 sum(m["n_refresh"] for m in buckets) == counts["refresh"], name+" bucket totals")
     if submissions:
+        ceiling = data.get("judge_slot_ceiling", 0)
+        require(type(ceiling) is int and ceiling >= 0, name+" invalid slot limit")
+        if ceiling:
+            require(0 <= data["queue_peaks"]["judge_slots"] <= ceiling, name+" judge slots exceeded")
         require((data["judged"], data["accepted"]) == (submissions, accepted), name+" verdict totals")
         require(not any(data[k] for k in ("unprocessed", "duplicate_grades", "lost", "verdict_errors")), name+" verdict integrity")
         for key in ("submit_to_judging", "judging_to_verdict_statement", "terminal_write_to_commit", "commit_to_profile", "submit_to_profile"):
@@ -67,6 +71,7 @@ def render(reports):
              "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     notices = []
     require(len({reports[n].get("exercise_pool", 20) for n in SCENARIOS}) == 1, "mixed exercise pools")
+    require(len({reports[n].get("judge_slot_ceiling", 0) for n in SCENARIOS}) == 1, "mixed judge slot ceilings")
     for name in SCENARIOS:
         data = reports[name]
         values, exceeded = check(name, data)
