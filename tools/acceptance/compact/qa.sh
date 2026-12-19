@@ -123,10 +123,14 @@ PYTHON
         if [[ "$action" == capture ]]; then run functional capture; else browser_check reminder; fi
         ;;
     recover)
+        if [[ $# -gt 1 || ($# -eq 1 && "${1:-}" != --expanded) ]]; then
+            echo 'Usage: recover [--expanded]' >&2
+            exit 2
+        fi
         full stop --timeout 45 >&2
         full up -d --wait --wait-timeout 210 >&2
         stage
-        run functional recover
+        run functional recover "$@"
         ;;
     *) echo 'Actions: up-base, seed, semantic, walkthrough, expand, check-expansion, base, up, judge, compiled, patterns, recommendations, readings, burst, mixed, browser, reminder, capture, recover, vectors, status, stop' >&2; exit 1 ;;
 esac

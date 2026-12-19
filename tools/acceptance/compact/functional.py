@@ -14,13 +14,15 @@ import threading
 import time
 from uuid import uuid4
 
-from common import BASE, api, session, student, wait
+from common import BASE, HERE, api, session, student, wait
 from submissions import PROGRAMS, wrong
+from suites import verify_suites
 from agent_service import policy
 from agent_service.models import AgentConversation, AgentRun, ProviderAttempt
 from conf.models import JudgeServer
 from django.conf import settings
 from django.utils import timezone
+from learning.eligibility import judgeable
 from learning.models import LearningSubmissionEvent, RatingHistory
 from problem.models import Problem
 from submission.models import Submission
@@ -238,9 +240,14 @@ def capture():
                 "private_canaries_found": 0, "simulated_usage": {"prompt": 155, "completion": 45}}
 
 
-def recover():
+def recover(expanded=False):
     assert not policy.available()
     initial = ProviderAttempt.objects.count()
+    installed = {}
+    for problem in Problem.objects.all():
+        assert problem.visible and judgeable(problem) and problem._id not in installed
+        installed[problem._id] = (Path(settings.TEST_CASE_DIR) / problem.test_case_id, len(problem.test_case_score))
+    cases = verify_suites(HERE, installed, expanded)
     # Rotate only the throwaway account created by this harness. No login secrets travel between runs.
     run = AgentRun.objects.filter(provider="capture", user__username__startswith="qa_capture_",
                                   service_type="socratic_hint", status="succeeded", conversation__current_hint_level=3).latest("created_time")
@@ -262,14 +269,18 @@ def recover():
         result = request(client, {**OPTIONS, "service_type": "code_explanation", "submission_id": sid})
         assert "本地规则" in result["result"]["summary"]
         assert len(api(client, "recommendation/refresh", TARGET)["steps"]) > 0
-        for problem in Problem.objects.filter(visible=True):
-            assert (Path(settings.TEST_CASE_DIR)/problem.test_case_id/"info").is_file()
-        assert Problem.objects.filter(visible=True).count() == 20
         assert ProviderAttempt.objects.count() == initial
-    return {"generation": "disabled", "saved_history": 4, "saved_path": True, "saved_test_suites": 20, "old_run_http": 409,
+    return {"generation": "disabled", "saved_history": 4, "saved_path": True, "saved_test_suites": len(installed),
+            "cases_matching_release": cases, "old_run_http": 409,
             "disabled_generation_http": 503, "rules": "succeeded", "new_provider_calls": 0}
 
 
 if __name__ == "__main__":
     wait(lambda: JudgeServer.objects.count() == 1 and JudgeServer.objects.get().status == "normal", "judge heartbeat")
-    print(json.dumps({"capture": capture, "recover": recover}[sys.argv[1]](), indent=2))
+    if sys.argv[1:] == ["capture"]:
+        report = capture()
+    elif sys.argv[1:] in (["recover"], ["recover", "--expanded"]):
+        report = recover(expanded="--expanded" in sys.argv)
+    else:
+        raise SystemExit("Expected capture or recover [--expanded]")
+    print(json.dumps(report, indent=2))
