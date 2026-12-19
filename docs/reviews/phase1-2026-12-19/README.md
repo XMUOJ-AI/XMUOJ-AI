@@ -8,7 +8,7 @@
 
 ## 一期范围与实际交付
 
-依据飞书[第一期讨论](https://mcngekjmg24m.feishu.cn/docx/DxtBdkz4son5enxFEtdcJJoDngt)和[技术路线与功能实现设计](https://mcngekjmg24m.feishu.cn/docx/VMLjdhgZQo5lS1xgUKNcbUKQnGb)。[测试问题表](https://mcngekjmg24m.feishu.cn/wiki/HljnwTWt7iao9FkVre4cDdjNnnQ)只读到文档和嵌入表入口，机器人没有多维表行读取权限，问题状态按[仓库记录](../../../测试问题记录.md)核对。未对飞书或远程仓库写入。未确认的负责人、冻结日期和验收签字均保留待定。
+依据飞书[第一期讨论](https://mcngekjmg24m.feishu.cn/docx/DxtBdkz4son5enxFEtdcJJoDngt)和[技术路线与功能实现设计](https://mcngekjmg24m.feishu.cn/docx/VMLjdhgZQo5lS1xgUKNcbUKQnGb)。[测试问题表](https://mcngekjmg24m.feishu.cn/wiki/HljnwTWt7iao9FkVre4cDdjNnnQ)在一期仅通过机器人读取到嵌入表入口。12 月 20 日已从登录后的文档页[逐项核对六条记录](../phase2/feishu.md)，并与[仓库记录](../../../测试问题记录.md)比对。未对飞书或远程仓库写入。未确认的负责人、冻结日期和验收签字均保留待定。
 
 选用 [PR 3 的开发基线](https://github.com/XMUOJ-AI/XMUOJ-AI/pull/3)，其历史已包含当时的 main。仓库已迁移 Vue 3、Vue Router 4 和 Vite，沿用既有 Options API。飞书中的 Vue 2 是早期设计前提。前端契约测试检查依赖树中没有 Vue 2 兼容运行时。
 
