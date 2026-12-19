@@ -48,6 +48,7 @@
 - `python manage.py rundramatiq --queues agent` 启动实际 worker。独立进程运行 `python manage.py dispatch_agent_runs`，由运维调度器周期调用（建议每分钟）；它重发超过 60 秒未启动的队列意图，并将失联的 running 运行标为可重试超时。重复队列消息不会再次执行已认领运行。调用者使用新幂等键重试失败运行。
 - 数据库迁移 `agent_service/0001_initial.py` 含六个基线对象以及 AgentDispatch outbox。追加字段 request_hash 区分幂等请求与缓存上下文；conversation 关联冻结实际会话；error_retryable、feedback.updated_time 服务于已有响应契约。
 - 手工审核错误模式通过 `python manage.py import_error_patterns patterns.json --author <用户ID> --reviewer <另一超级管理员ID>` 入库。两人均须启用；文件为 1～1000 项数组，单项字段为 code、problem_id（展示编号）或 knowledge_id、verdict、cause_short、fix_direction，可选 cause_detail/retrieval_text/priority。导入持有知识写锁，知识须 active，学生输出字段须安全。Agent 只有读取能力。
+- [首批练习的 20 条 WA 自查问题](../../docs/examples/starter-errors.json)与题号一一对应。先核对本地题号、题意、检索词和建议，再由作者与另一位管理员确认。导入会按 code 更新已有内容。关键词只说明某个方向值得检查，没有匹配时仍可看通用建议。
 - RAG 的实际 Milvus/embedding 配置、入库和重建命令见 [RAG README](../rag/README.md)。没有真实审核语料时检索返回空结果或模板未就绪，不生成占位教学内容；前 20 道高频题的真实错误模式仍须由教师提供并审核。
 
 ## 验证边界

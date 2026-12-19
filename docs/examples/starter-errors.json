@@ -1,0 +1,182 @@
+[
+  {
+    "code": "starter_bfs_wa",
+    "problem_id": "XMUOJ-BFS",
+    "verdict": "WA",
+    "cause_short": "起终点重合与无法到达的情形可能混在了一起",
+    "fix_direction": "先只画一个站，再画两个互不连通的站。两种图都没有线路，题目要求的输出为什么不同？",
+    "retrieval_text": "dist distance unreachable queue bfs",
+    "priority": 10
+  },
+  {
+    "code": "starter_dfs_wa",
+    "problem_id": "XMUOJ-DFS",
+    "verdict": "WA",
+    "cause_short": "没有邻居的顶点也可能单独构成一组",
+    "fix_direction": "画四个展厅，只在其中两个之间开一条通道。逐个圈出能互相到达的展厅，再核对没画上线的两个展厅各归在哪里。",
+    "retrieval_text": "seen visited visit component graph dfs",
+    "priority": 10
+  },
+  {
+    "code": "starter_lights_wa",
+    "problem_id": "XMUOJ-LIGHTS",
+    "verdict": "WA",
+    "cause_short": "刚好达到人数要求时可能漏记变化",
+    "fix_direction": "把人数写成低于阈值、刚好相等、仍然相等。哪一分钟第一次达到了要求？如果第一条记录就达到要求，又该怎样判断？",
+    "retrieval_text": "was_on last threshold count on",
+    "priority": 10
+  },
+  {
+    "code": "starter_rally_wa",
+    "problem_id": "XMUOJ-RALLY",
+    "verdict": "WA",
+    "cause_short": "可能把不相连的两段晴天合并了",
+    "fix_direction": "画两段晴天，中间隔一个雨天。分别写下走到今天的连续天数和此前最长记录，注意下雨时两者是否需要同时变化。",
+    "retrieval_text": "length best streak sunny last_rain",
+    "priority": 10
+  },
+  {
+    "code": "starter_prefix_wa",
+    "problem_id": "XMUOJ-PREFIX",
+    "verdict": "WA",
+    "cause_short": "查询左端那一天可能被多减了一次",
+    "fix_direction": "让左右端点落在同一天，先用一笔负收入做预测。再将左端移到第一天，检查计算时扣掉的是哪几天的收入。",
+    "retrieval_text": "prefix pre sum sums accumulate p",
+    "priority": 10
+  },
+  {
+    "code": "starter_paint_wa",
+    "problem_id": "XMUOJ-PAINT",
+    "verdict": "WA",
+    "cause_short": "区间覆盖可能提前在右端结束",
+    "fix_direction": "只画三颗灯珠，让两个方案恰好在同一颗灯珠处衔接。分别圈出各自照亮的位置，再看重合的那颗有没有计入。",
+    "retrieval_text": "change cover depth diff paint",
+    "priority": 10
+  },
+  {
+    "code": "starter_undo_wa",
+    "problem_id": "XMUOJ-UNDO",
+    "verdict": "WA",
+    "cause_short": "撤回操作可能拿走了较早的一张卡",
+    "fix_direction": "依次放入一张正分卡和一张负分卡，然后撤回一次。留下的应是哪张？再试只撤回、不加卡的情形。",
+    "retrieval_text": "cards pop stack points undo",
+    "priority": 10
+  },
+  {
+    "code": "starter_cancel_wa",
+    "problem_id": "XMUOJ-CANCEL",
+    "verdict": "WA",
+    "cause_short": "比较的珠子可能没有紧挨着新珠子",
+    "fix_direction": "在纸上排四颗颜色依次为红、蓝、蓝、红的珠子。中间一对移除后，哪两颗成为了新的邻居？",
+    "retrieval_text": "stack pop back top bead",
+    "priority": 10
+  },
+  {
+    "code": "starter_ferry_wa",
+    "problem_id": "XMUOJ-FERRY",
+    "verdict": "WA",
+    "cause_short": "接走的旅客次序可能与排队次序相反",
+    "fix_direction": "让甲先到、乙后到，再来一艘只有一个空位的船。写下上船者和仍在排队者，核对程序从队伍哪一端取人。",
+    "retrieval_text": "deque pop popleft queue passenger front back",
+    "priority": 10
+  },
+  {
+    "code": "starter_window_wa",
+    "problem_id": "XMUOJ-WINDOW",
+    "verdict": "WA",
+    "cause_short": "时间差正好等于跨度的记录可能被提前移除",
+    "fix_direction": "只安排两位访客，入场时间恰好相差一个时间跨度。试着把窗口的右端放在第二人入场时刻，核对左端是否也算在内。",
+    "retrieval_text": "deque popleft window start best timestamp",
+    "priority": 10
+  },
+  {
+    "code": "starter_degree_wa",
+    "problem_id": "XMUOJ-DEGREE",
+    "verdict": "WA",
+    "cause_short": "双向道路可能只统计了一个端点",
+    "fix_direction": "画三个路口，只连接其中两个。把每块指示牌分别画在对应的路口旁，检查交换输入中两个端点的顺序是否会影响输出。",
+    "retrieval_text": "degree adjacency append edges graph deg",
+    "priority": 10
+  },
+  {
+    "code": "starter_mutual_wa",
+    "problem_id": "XMUOJ-MUTUAL",
+    "verdict": "WA",
+    "cause_short": "同方向寄信与互相寄信可能被混淆",
+    "fix_direction": "先画一支从甲指向乙的箭头，再补上从乙指回甲的箭头。第二支箭头加入时，要怎样识别已经存在的另一方向？",
+    "retrieval_text": "pairs pair edge reverse mutual",
+    "priority": 10
+  },
+  {
+    "code": "starter_grid_wa",
+    "problem_id": "XMUOJ-GRID",
+    "verdict": "WA",
+    "cause_short": "记录的可能是经过的格子数而非移动次数",
+    "fix_direction": "先站在只有一个格子的地图上，再换到并排的两个可通行格。分别说出经过几个格子、实际移动了几次。",
+    "retrieval_text": "dist steps distance queue directions",
+    "priority": 10
+  },
+  {
+    "code": "starter_beacon_wa",
+    "problem_id": "XMUOJ-BEACON",
+    "verdict": "WA",
+    "cause_short": "多个初始信标可能没有同时参与传播",
+    "fix_direction": "让两盏信标分别位于彼此不连通的两个区域，并且都在起始时刻亮起。画出第一秒能收到信号的地点，看看两个区域是否都开始传播。",
+    "retrieval_text": "queue source sources beacon dist spread",
+    "priority": 10
+  },
+  {
+    "code": "starter_ring_wa",
+    "problem_id": "XMUOJ-RING",
+    "verdict": "WA",
+    "cause_short": "可能把至多经过若干站与恰好经过若干站混淆",
+    "fix_direction": "沿一条直线画出四个站，起点放在一端，给每个站标上最短距离。若只数恰好两站远的地点，哪些较近的站需要排除？",
+    "retrieval_text": "dist distance count level bfs queue",
+    "priority": 10
+  },
+  {
+    "code": "starter_count_wa",
+    "problem_id": "XMUOJ-COUNT",
+    "verdict": "WA",
+    "cause_short": "多条等长路线在汇合时可能只保留了一条",
+    "fix_direction": "画一个菱形，起点在最上端，终点在最下端。左右两条路线长度相同。沿两侧先后到达底端时，已知距离和路线条数各应怎样变化？",
+    "retrieval_text": "ways dist count paths routes",
+    "priority": 10
+  },
+  {
+    "code": "starter_island_wa",
+    "problem_id": "XMUOJ-ISLAND",
+    "verdict": "WA",
+    "cause_short": "斜对角相邻的草地可能被算到同一片",
+    "fix_direction": "在两行两列的地图中，只让对角线上的两个格子有草。试着只沿共用边界的格子移动，能否从一块草地走到另一块？",
+    "retrieval_text": "directions flood area island size",
+    "priority": 10
+  },
+  {
+    "code": "starter_cycle_wa",
+    "problem_id": "XMUOJ-CYCLE",
+    "verdict": "WA",
+    "cause_short": "分支汇合可能被当成回路",
+    "fix_direction": "画出两条从同一起点通往同一终点的单向路线，先不加回程边。比较遇到已经走完的分支和遇到当前路线上的地点有什么区别。",
+    "retrieval_text": "color loop state visited cyclic",
+    "priority": 10
+  },
+  {
+    "code": "starter_tree_wa",
+    "problem_id": "XMUOJ-TREE",
+    "verdict": "WA",
+    "cause_short": "计算下属人数时可能把负责人自己也算进去了",
+    "fix_direction": "只安排一名总联络员，先确定他的下属人数。再增加一名直属成员，分别核对两人的结果。",
+    "retrieval_text": "size children parent subtree visit count",
+    "priority": 10
+  },
+  {
+    "code": "starter_trail_wa",
+    "problem_id": "XMUOJ-TRAIL",
+    "verdict": "WA",
+    "cause_short": "某条路线留下的标记可能挡住其他合法分支",
+    "fix_direction": "画两条共用一个中间地点的寻宝路线。走完第一条并退回起点后，第二条还能经过那个中间地点吗？请按路线分别记录已到过的地点。",
+    "retrieval_text": "seen remove paths visited trail count",
+    "priority": 10
+  }
+]
