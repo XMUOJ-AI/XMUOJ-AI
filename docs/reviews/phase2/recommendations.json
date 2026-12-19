@@ -1,0 +1,462 @@
+{
+  "scenarios": 42,
+  "starter_sha256": "0a76e6614faac67f9131104bb45a1d1924678d8c7f8d552bc630491d63ff0081",
+  "counts": {
+    "scored_submissions": 108,
+    "steps": 145,
+    "with_public_unaccepted": 141,
+    "with_in_band_candidate": 136,
+    "with_suitable_candidate": 138,
+    "in_band": 136,
+    "review": 7,
+    "margin": 2
+  },
+  "invalid": 0,
+  "duplicate_grades": 0,
+  "prerequisite_errors": 0,
+  "in_band_per_suitable": 0.9855,
+  "in_band_per_public_unaccepted": 0.9645,
+  "missing_per_step": 0.0483,
+  "provider_calls": 0,
+  "cases": [
+    {
+      "target": "demo_bfs",
+      "case": "cold",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "one",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "two",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "same_six",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "weak",
+      "level": "weak",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "mixed",
+      "level": "weak",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "half",
+      "level": "learning",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "three",
+      "level": "mastered",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-RING"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "four_of_five",
+      "level": "mastered",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-BFS"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "all_ac",
+      "level": "mastered",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        null
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "regrade_pass",
+      "level": "mastered",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-RING"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "regrade_fail",
+      "level": "weak",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "ce_and_system",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-RING"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "latest_by_problem",
+      "level": "learning",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "expired",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "hidden",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-RING"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "inactive_prerequisite",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "missing_files",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        null
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "mapping_revoked",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-GRID"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "outside_band",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        "XMUOJ-BEACON"
+      ]
+    },
+    {
+      "target": "demo_bfs",
+      "case": "extreme",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-RALLY",
+        "XMUOJ-PREFIX",
+        "XMUOJ-FERRY",
+        null
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "cold",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-ISLAND"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "one",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-ISLAND"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "two",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-ISLAND"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "same_six",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-ISLAND"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "weak",
+      "level": "weak",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-ISLAND"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "mixed",
+      "level": "weak",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-TREE"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "half",
+      "level": "learning",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-ISLAND"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "three",
+      "level": "mastered",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-TREE"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "four_of_five",
+      "level": "mastered",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-DFS"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "all_ac",
+      "level": "mastered",
+      "selected": [
+        "XMUOJ-DEGREE",
+        null
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "regrade_pass",
+      "level": "mastered",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-TREE"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "regrade_fail",
+      "level": "weak",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-TREE"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "ce_and_system",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-ISLAND"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "latest_by_problem",
+      "level": "learning",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-TREE"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "expired",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-ISLAND"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "hidden",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-TREE"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "inactive_prerequisite",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-ISLAND"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "missing_files",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        null
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "mapping_revoked",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        null
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "outside_band",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        "XMUOJ-CYCLE"
+      ]
+    },
+    {
+      "target": "demo_dfs",
+      "case": "extreme",
+      "level": "unknown",
+      "selected": [
+        "XMUOJ-DEGREE",
+        null
+      ]
+    }
+  ]
+}
