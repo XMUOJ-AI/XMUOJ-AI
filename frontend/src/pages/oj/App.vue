@@ -73,19 +73,14 @@
   }
 
 
-  @media screen and (max-width: 1200px) {
-  .content-app {
-    margin-top: 160px;
-    padding: 0 2%;
-  }
-}
-
-@media screen and (min-width: 1200px) {
   .content-app {
     margin-top: 80px;
     padding: 0 2%;
   }
-}
+
+  @media (max-width: 1199px) {
+    .content-app { margin-top: 68px; }
+  }
 
   .footer {
     margin-top: 20px;

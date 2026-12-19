@@ -91,4 +91,10 @@
 <style scoped>
 .detail { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: #425975; }
 .detail span { padding: 3px 7px; background: #edf4ff; border-radius: 5px; }
-.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }.heading h2 { margin-right: auto; }.live-path p { line-height: 1.8; margin: 12px 0; }article { padding: 16px; margin-top: 12px; border: 1px solid #e8eaec; border-radius: 5px; }article.selected { border-color: #2d8cf0; }.notice, small { color: #657180; }small { font-size: 12px; font-weight: normal; }</style>
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }.heading h2 { margin-right: auto; }.live-path p { line-height: 1.8; margin: 12px 0; }article { padding: 16px; margin-top: 12px; border: 1px solid #e8eaec; border-radius: 5px; }article.selected { border-color: #2d8cf0; }.notice, small { color: #657180; }small { font-size: 12px; font-weight: normal; }
+@media (max-width: 900px) {
+  .live-path { padding: 16px 12px; overflow-wrap: anywhere; }
+  .heading h2 { flex-basis: 100%; }
+  article { padding: 12px; }
+}
+</style>

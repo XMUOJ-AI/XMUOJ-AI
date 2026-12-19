@@ -1,6 +1,13 @@
 <template>
-  <div id="header">
-    <Menu theme="light" mode="horizontal" @on-select="handleRoute" :active-name="activeMenu" class="oj-menu">
+  <div id="header" @keydown.esc="expanded = false">
+    <div class="small-bar">
+      <router-link to="/">{{ website.website_name }}</router-link>
+      <button type="button" aria-controls="oj-navigation" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? '收起导航' : '导航菜单' }} <span aria-hidden="true">{{ expanded ? '×' : '☰' }}</span>
+      </button>
+    </div>
+    <div v-if="expanded" class="shade" aria-hidden="true" @click="expanded = false"></div>
+    <Menu theme="light" mode="horizontal" @on-select="handleRoute" :active-name="activeMenu" id="oj-navigation" class="oj-menu" :class="{ expanded }">
       <div class="logo"><span>{{website.website_name}}</span></div>
       <Menu-item name="/">
         <Icon type="home"></Icon>
@@ -63,7 +70,7 @@
       </template>
       <template v-else>
         <Dropdown class="drop-menu" @on-click="handleRoute" placement="bottom" trigger="click">
-          <Button type="text" class="drop-menu-title">{{ profile.real_name }}
+          <Button type="text" class="drop-menu-title">{{ profile.real_name || user.username || $t('m.MyHome') }}
             <Icon type="arrow-down-b"></Icon>
           </Button>
           <template #list><Dropdown-menu>
@@ -94,12 +101,15 @@
       login,
       register
     },
+    data () { return { expanded: false } },
+    watch: { '$route' () { this.expanded = false } },
     mounted () {
       if (!this.isAuthenticated && !this.modalVisible) this.getProfile().catch(() => {})
     },
     methods: {
       ...mapActions(['getProfile', 'changeModalStatus']),
       handleRoute (route) {
+        this.expanded = false
         if (route && route.indexOf('admin') < 0) {
           this.$router.push(route)
         } else {
@@ -107,6 +117,7 @@
         }
       },
       handleBtnClick (mode) {
+        this.expanded = false
         this.changeModalStatus({
           visible: true,
           mode: mode
@@ -167,6 +178,40 @@
       font-size: 16px;
       float: right;
       margin-right: 10px;
+    }
+  }
+
+  .small-bar, .shade { display: none; }
+  @media (max-width: 1199px) {
+    #header {
+      .small-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 16px;
+        min-height: 56px;
+        border-top: 2px solid #2d8cf0;
+        a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #26364a; font-size: 18px; }
+        button { flex: none; padding: 7px 10px; border: 1px solid #d1e1f1; border-radius: 6px; background: white; color: #24558a; cursor: pointer; }
+        span { margin-left: 4px; }
+      }
+      .shade { position: fixed; inset: 56px 0 0; display: block; background: rgba(15, 31, 53, .3); }
+      .oj-menu {
+        display: none;
+        &.expanded { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; }
+        .logo { display: none; }
+        .drop-menu, .btn-menu {
+          grid-column: 1 / -1;
+          position: relative;
+          right: auto;
+          margin: 0;
+          padding: 0 12px;
+          border-top: 1px solid #e6edf5;
+        }
+        .drop-menu-title { font-size: 14px; }
+        :deep(.ivu-menu-submenu), :deep(.ivu-menu-item) { line-height: 44px; }
+      }
     }
   }
 

@@ -102,4 +102,10 @@ blockquote { margin: 12px 0; padding: 12px 16px; background: #f3f8f8; border-lef
 blockquote p { margin-bottom: 0; white-space: pre-wrap; }
 .target { display: inline-block; margin-top: 10px; }
 [role="alert"] { color: #9c461b; }
+@media (max-width: 900px) {
+  .review { padding: 16px 12px; }
+  .summary, .empty, article { padding: 12px; }
+  .mastery strong { display: inline-block; }
+  blockquote { padding: 10px 12px; }
+}
 </style>

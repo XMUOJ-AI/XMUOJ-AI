@@ -1,6 +1,6 @@
 <template>
   <div class="uh-page">
-    <div class="uh-layout">
+    <div class="uh-layout" :class="{ studying: ['learning-feedback', 'learning-path'].includes(activeTab) }">
 
       <!-- 左侧个人信息栏 -->
       <div class="uh-sidebar">
@@ -719,5 +719,19 @@
 
   .uh-detail-table {
     :deep(a) { color: #2d8cf0; cursor: pointer; }
+  }
+  @media (max-width: 900px) {
+    .uh-page { padding-top: 8px; }
+    .uh-layout { flex-direction: column; padding: 0; gap: 12px; }
+    .uh-layout.studying .uh-main { order: -1; }
+    .uh-main, .uh-sidebar { width: 100%; flex: none; }
+    .uh-sidebar { padding: 16px; }
+    .uh-avatar-wrap { margin-bottom: 6px; }
+    .uh-avatar { width: 56px; height: 56px; }
+    .uh-stats { padding: 10px 0; margin: 8px 0; }
+    .uh-tabs :deep(.ivu-tabs-nav-scroll) { padding: 0 6px; }
+    .uh-tabs :deep(.ivu-tabs-tab) { font-size: 13px; margin-right: 2px; padding: 12px 8px; }
+    .uh-tabs :deep(.ivu-tabs-tabpane) { min-width: 0; }
+    .uh-tab-body { padding: 16px; }
   }
 </style>
