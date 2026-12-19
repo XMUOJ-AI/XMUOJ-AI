@@ -4,6 +4,7 @@
       <h2>近 7 天练习回顾</h2>
       <Button size="small" :disabled="loading || !userId" @click="load">刷新记录</Button>
     </header>
+    <PracticeMastery v-if="userId && !loading" :key="userId" />
     <p v-if="!userId">登录后可以查看自己的练习记录。</p>
     <p v-else-if="loading" role="status">正在读取判题记录…</p>
     <p v-else-if="error" role="alert">{{ error }}</p>
@@ -46,6 +47,8 @@
   </section>
 </template>
 <script>
+  import PracticeMastery from './PracticeMastery.vue'
+  import { validMastery } from './practiceMastery'
   import AgentRun from '@oj/components/AgentRun.vue'
   import { contractRequest, errorText } from '@/api/agent'
 
@@ -54,14 +57,8 @@
       Number.isInteger(item.accepted) && item.accepted >= 0 && item.accepted <= item.attempts
   }
 
-  function validMastery (item) {
-    return item === undefined || (item && ['unknown', 'weak', 'learning', 'mastered'].includes(item.level) &&
-      typeof item.label === 'string' && item.label.length > 0 && Number.isInteger(item.problems) && item.problems >= 0 && item.problems <= 5 &&
-      Number.isInteger(item.accepted) && item.accepted >= 0 && item.accepted <= item.problems)
-  }
-
   export default {
-    components: { AgentRun },
+    components: { AgentRun, PracticeMastery },
     data () { return { report: null, loading: false, error: '', sequence: 0 } },
     computed: { userId () { return this.$store.getters.user.id } },
     watch: { userId: { immediate: true, handler () { this.load() } } },
@@ -78,7 +75,7 @@
           if (!current()) return
           if (!validCounts(data) || String(data.user_id) !== String(userId) || !/^[a-f0-9]{64}$/.test(data.version) ||
             !Array.isArray(data.topics) || data.topics.length > 3 || Boolean(data.attempts) !== Boolean(data.topics.length) ||
-            !data.topics.every(t => validCounts(t) && validMastery(t.mastery) && t.attempts <= data.attempts && t.code && t.name && t.advice &&
+            !data.topics.every(t => validCounts(t) && (t.mastery === undefined || validMastery(t.mastery)) && t.attempts <= data.attempts && t.code && t.name && t.advice &&
               Number.isInteger(t.problems) && t.problems > 0 && t.problems <= t.attempts &&
               (t.source === null || (t.source && t.source.title && typeof t.source.excerpt === 'string')))) {
             throw new Error('记录与当前账号不符或内容不完整，请刷新记录。')

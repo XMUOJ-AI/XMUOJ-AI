@@ -125,6 +125,30 @@ function mountReview (ctx) {
     RouterLink: { template: '<a><slot /></a>' }, Button: { template: '<button><slot /></button>' }
   } } })
 }
+test('the 30-day profile opens on demand even without recent attempts and clears across accounts', async () => {
+  const ctx = context()
+  const empty = { ...review, attempts: 0, accepted: 0, topics: [] }
+  const profile = { student_id: 1, knowledge_states: [
+    { name: '队列', knowledge_code: 'queue', mastery_level: 'mastered', mastery: { level: 'mastered', label: '初步掌握', problems: 4, accepted: 4 } },
+    { name: '图搜索', knowledge_code: 'search', mastery_level: 'weak', mastery: { level: 'weak', label: '优先复习', problems: 3, accepted: 1 } }
+  ] }
+  transport.mockResolvedValueOnce(reply(empty)).mockResolvedValueOnce(reply(profile))
+  const wrapper = mountReview(ctx)
+  await flushPromises()
+  expect(transport).toHaveBeenCalledTimes(1)
+  await wrapper.find('.expand').trigger('click'); await flushPromises()
+  expect(transport.mock.calls[1][0]).toMatchObject({ method: 'get', url: 'learning/profile' })
+  expect(wrapper.find('.mastery-panel li').text()).toContain('图搜索优先复习通过 1 / 3 题')
+  expect(wrapper.text()).toContain('初步掌握')
+  transport.mockResolvedValueOnce(reply({ ...empty, user_id: 2 })).mockResolvedValueOnce(reply(profile))
+  ctx.store.getters.user.id = 2; await flushPromises()
+  expect(wrapper.text()).not.toContain('图搜索')
+  await wrapper.find('.expand').trigger('click'); await flushPromises()
+  expect(wrapper.text()).toContain('账号不符')
+  expect(wrapper.text()).not.toContain('图搜索')
+  expect(transport.mock.calls.every(([req]) => req.method === 'get')).toBe(true)
+  wrapper.unmount()
+})
 test('live review uses only personal records until an explicit generation request', async () => {
   logic(PrototypePath, {}); logic(PrototypeGuidance, { problemId: '1002' }); logic(PrototypeAnalysis, { submission: { id: 's1', user_id: 1, result: 0 } })
   transport.mockResolvedValueOnce(reply(review))

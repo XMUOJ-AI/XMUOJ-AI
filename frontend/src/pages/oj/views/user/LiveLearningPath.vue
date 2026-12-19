@@ -25,6 +25,7 @@
   </section>
 </template>
 <script>
+  import { levels } from './practiceMastery'
   import AgentRun from '@oj/components/AgentRun.vue'
   import { getCurrentPath, refreshPath } from './learningPathApi'
   import { requestKey, errorText } from '@/api/agent'
@@ -50,7 +51,7 @@
     } } },
     beforeUnmount () { this.alive = false; this.sequence++ },
     methods: {
-      masteryLabel (level) { return { unknown: '待观察', weak: '优先复习', learning: '练习中', mastered: '初步掌握' }[level] },
+      masteryLabel (level) { return levels[level] },
       statusLabel (value) { return value === 'in_progress' ? '进行中' : prototypeStatusLabel(value) },
       current (sequence, identity) { return this.alive && sequence === this.sequence && identity === this.identity },
       async load () {
