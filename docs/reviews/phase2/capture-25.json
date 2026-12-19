@@ -1,0 +1,36 @@
+{
+  "automatic_runs": 0,
+  "automatic_calls": 0,
+  "submissions": 4,
+  "accepted": 1,
+  "accepted_revision": [
+    1,
+    3
+  ],
+  "history_after_rejudge": 4,
+  "rating_changed": false,
+  "calls": {
+    "code": 0,
+    "path": 1,
+    "cached_path": 0,
+    "review": 1,
+    "hints": 3,
+    "over_budget": 0
+  },
+  "hint_interval_s": 180,
+  "wall_wait_s": [
+    177.35,
+    180.92,
+    180.97
+  ],
+  "fourth_hint_status": 409,
+  "empty_explanation_status": 400,
+  "idempotent_repeats": true,
+  "mode": "json_schema",
+  "loopback_packets": 5,
+  "private_canaries_found": 0,
+  "simulated_usage": {
+    "prompt": 155,
+    "completion": 45
+  }
+}
