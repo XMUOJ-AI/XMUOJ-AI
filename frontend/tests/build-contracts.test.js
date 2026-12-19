@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { createServer } from 'vite'
 import createConfig from '../vite.config.mjs'
@@ -25,6 +24,34 @@ async function middlewareServer (config, preview = false) {
   servers.push(server)
   await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject) })
   return `http://127.0.0.1:${server.address().port}`
+}
+
+// Read installed package manifests directly. npm.cmd cannot be executed by execFileSync on Windows.
+// Follow scoped and nested installations, including packages installed under an alias.
+function installedPackages (root) {
+  const seen = new Set()
+  const packages = []
+  function visit (directory, scope = '') {
+    if (!existsSync(directory)) return
+    const real = realpathSync(directory)
+    if (seen.has(real)) return
+    seen.add(real)
+    for (const item of readdirSync(directory, { withFileTypes: true })) {
+      if (item.name.startsWith('.') || (!item.isDirectory() && !item.isSymbolicLink())) continue
+      const folder = join(directory, item.name)
+      if (item.name.startsWith('@')) {
+        visit(folder, item.name + '/')
+        continue
+      }
+      const file = join(folder, 'package.json')
+      if (!existsSync(file)) continue
+      const { name, version } = JSON.parse(readFileSync(file, 'utf8'))
+      packages.push({ slot: scope + item.name, name, version })
+      visit(join(folder, 'node_modules'))
+    }
+  }
+  visit(join(root, 'node_modules'))
+  return packages
 }
 
 describe('deployment and mock build contracts', () => {
@@ -138,26 +165,20 @@ describe('deployment and mock build contracts', () => {
     }
   }, 20000)
   test('dependency tree contains only Vue 3 and no migration compatibility runtime', () => {
-    // npm test supplies the CLI script path on every platform, including Windows
-    // where the npm.cmd shim cannot be launched directly by execFileSync.
-    const npmCli = process.env.npm_execpath
-    const args = ['ls', 'vue', '@vue/compat', 'vue-template-compiler', '--all', '--json']
-    const tree = JSON.parse(execFileSync(npmCli ? process.execPath : 'npm', npmCli ? [npmCli, ...args] : args, {
-      cwd: createConfig({ command: 'build', mode: 'production' }).root,
-      encoding: 'utf8'
-    }))
-    const versions = []
-    function visit (dependencies) {
-      for (const [name, node] of Object.entries(dependencies || {})) {
-        expect(name).not.toBe('@vue/compat')
-        expect(name).not.toBe('vue-template-compiler')
-        if (name === 'vue') versions.push(node.version)
-        visit(node.dependencies)
-      }
+    const root = createConfig({ command: 'build', mode: 'production' }).root
+    const { packages } = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'))
+    const locked = Object.entries(packages).map(([path, entry]) => {
+      const slot = path.split('node_modules/').at(-1)
+      return { slot, name: entry.name || slot, version: entry.version }
+    })
+    const expected = packages['node_modules/vue'].version
+    expect(expected).toMatch(/^3[.]/)
+    const forbidden = ['@vue/compat', 'vue-template-compiler']
+    for (const list of [locked, installedPackages(root)]) {
+      expect(list.filter(p => forbidden.includes(p.name) || forbidden.includes(p.slot))).toEqual([])
+      const vue = list.filter(p => p.name === 'vue' || p.slot === 'vue')
+      expect(vue.some(p => p.slot === 'vue')).toBe(true)
+      expect(new Set(vue.map(p => p.name + '@' + p.version))).toEqual(new Set(['vue@' + expected]))
     }
-    visit(tree.dependencies)
-    expect(versions.length).toBeGreaterThan(0)
-    expect(versions.every(version => version.startsWith('3.'))).toBe(true)
-    expect(new Set(versions).size).toBe(1)
   })
 })
