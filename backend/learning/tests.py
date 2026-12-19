@@ -57,6 +57,25 @@ class LearningAPITests(LearningFixture, TestCase):
         self.call("get", "learning/weakness?limit=11", expected=400)
         self.call("get", "learning/profile?student_id=2", expected=400)
 
+    def test_audit_counts_attempts_once_and_excludes_hidden_and_non_scored_results(self):
+        from .management.commands.audit_learning import summarize
+        ProblemKnowledge.objects.create(problem=self.problem, knowledge_point=self.pre, role="secondary", weight=1, reviewed_by=self.author)
+        hidden = make_problem(self.author, "AUDIT2")
+        hidden.visible = False
+        hidden.save(update_fields=["visible"])
+        self.submit(-2)
+        self.submit(5)
+        self.submit(0, hidden)
+        self.submit(-1)
+        self.submit(0)
+        self.assertEqual(summarize()["processed_revision"], 0)
+        ratings.replay_user(self.student.pk)
+        self.assertEqual(summarize(), {
+            "visible_practice": 4, "candidates": 2, "accepted": 1, "distinct_students": 1, "distinct_problems": 1,
+            "excluded": 2, "processed_revision": 2, "repeated_attempts": 1, "with_current_mapping": 2,
+            "with_current_history": 2, "verdict_counts": {"-2": 1, "-1": 1, "0": 1, "5": 1},
+        })
+
     def test_repeated_query_parameters_are_rejected(self):
         self.call("get", "learning/weakness?limit=1&limit=2", expected=400)
         class_id = "2caf14d0-8fc8-4994-a637-d8a82baf79bc"
