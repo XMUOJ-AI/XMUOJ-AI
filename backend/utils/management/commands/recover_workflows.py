@@ -10,12 +10,12 @@ logger = logging.getLogger(__name__)
 
 
 PASSES = {
-    "judge": ("dispatch_judge_tasks", {}),
-    "learning": ("recover_learning", {"backfill": True, "limit": 1000}),
-    "agent": ("dispatch_agent_runs", {}),
-    "import": ("recover_problem_imports", {}),
-    "credentials": ("cleanup_user_credentials", {}),
-    "vectors": ("rag_vectors", {"action": "purge"}),
+    "judge": ("dispatch_judge_tasks", (), {}),
+    "learning": ("recover_learning", (), {"backfill": True, "limit": 1000}),
+    "agent": ("dispatch_agent_runs", (), {}),
+    "import": ("recover_problem_imports", (), {}),
+    "credentials": ("cleanup_user_credentials", (), {}),
+    "vectors": ("rag_vectors", ("purge",), {}),
 }
 
 
@@ -34,10 +34,10 @@ class Command(BaseCommand):
         while True:
             failed = False
             for name in names:
-                command, kwargs = PASSES[name]
+                command, args, kwargs = PASSES[name]
                 close_old_connections()
                 try:
-                    call_command(command, **kwargs)
+                    call_command(command, *args, **kwargs)
                 except Exception as exc:
                     failed = True
                     logger.error("workflow_recovery_failed workflow=%s type=%s", name, type(exc).__name__)
