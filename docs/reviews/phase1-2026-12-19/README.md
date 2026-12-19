@@ -63,7 +63,7 @@ python manage.py import_collected_problems ../docs/examples/graph-demo.zip \
 - 本机 macOS arm64 使用 Python 3.12.13、Django 5.2.18、PostgreSQL 16.16、Redis 7.4.7、Node 24.19.0。开发虚拟环境使用同版本 psycopg2-binary 2.9.9，生产镜像按原 requirements 编译 psycopg2 2.9.9。
 - Django 全套 422 项，部署单测 11 项，前端 21 个文件共 103 项，题包工具 7 项，合计 543 项均通过。Django check、迁移漂移检查、flake8、OpenAPI 和 Schema 校验、ESLint、生产构建与 actionlint 通过。Vite 仍报告部分构建块超过 500 kB。
 - 通过真实 Vite 代理验证 Session 与 CSRF。访客读取复盘返回 401，非同源 POST 及缺令牌 POST 返回 403，同源带令牌刷新路径返回 200。未配置模型直接创建运行返回可重试的 503。浏览器完成知识点搜索、详情、复盘、目标路径、进入题目及回到对应步骤。另用三个新 Chrome 会话从复盘、带目标的路径页、知识点详情进入，均能在登录后返回原地址。有效会话缺少本地标记时由服务端恢复身份。
-- Windows 的 npm 调用改为由 Node 运行 npm 提供的 CLI 文件。已在 macOS 模拟 PATH 无 npm 的情况。Windows 原生运行和远程 CI 尚无结果，ISSUE-20261015-03 保持处理中。
+- 一期已改由 Node 运行 npm 提供的 CLI 文件。12 月 20 日继续核对直接启动 Vitest 的情况，`7282983` 移除测试内的 npm 子进程，在 CI 单独运行依赖检查。在 macOS 模拟 PATH 无 npm 且没有 `npm_execpath` 时通过。原生 Windows 和远程 CI 尚无结果，ISSUE-20261015-03 保持处理中。
 - 新增 `agent_service.0002_learning_review`，升级前需备份数据库及题目文件，Web 和 worker 配置保持一致。存在 `learning_review` 数据时不能直接回退到旧的服务枚举约束。镜像自检只使用隔离内网与临时数据，未推送镜像、部署公网、变更团队记录或合并 PR。
 
 下一轮在试点机用授权样本重跑判题、并发和画像回放，重点检查 240 人集中提交时的终态写入延迟。另请教师审核题目、错误模式、引用与建议质量。试点通过前不把演示统计用于学生评价。
