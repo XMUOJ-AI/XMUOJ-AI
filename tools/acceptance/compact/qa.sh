@@ -63,6 +63,9 @@ load_vectors() {
     rm -f "$dir"/{source,encoded,cache.sqlite,remaining}
     rmdir "$dir"
 }
+# Parse the dispatch and its exit as a single compound command. A long-running
+# job must not resume reading the tail of this file after a local edit.
+{
 case "$action" in
     up-base) stack up -d --wait --wait-timeout 210 >&2 ;;
     up) full up -d --wait --wait-timeout 210 >&2 ;;
@@ -126,3 +129,5 @@ PYTHON
         ;;
     *) echo 'Actions: up-base, seed, semantic, walkthrough, base, up, judge, compiled, patterns, recommendations, readings, burst, mixed, browser, reminder, capture, recover, vectors, status, stop' >&2; exit 1 ;;
 esac
+exit 0
+}
