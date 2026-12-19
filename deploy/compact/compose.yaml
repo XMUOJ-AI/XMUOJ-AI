@@ -1,0 +1,122 @@
+x-db: &db
+  image: ${OJ_POSTGRES_IMAGE:-pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30}
+  restart: unless-stopped
+  networks: [data]
+  environment:
+    POSTGRES_DB: ${OJ_DATABASE:?}
+    POSTGRES_PASSWORD: ${OJ_DB_ROOT:?}
+
+services:
+  oj-postgres:
+    <<: *db
+    command: [postgres, -c, shared_buffers=128MB, -c, max_connections=64, -c, work_mem=4MB, -c, max_parallel_workers_per_gather=0]
+    volumes: [postgres:/var/lib/postgresql/data]
+    mem_limit: 800m
+    shm_size: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
+  db-init:
+    image: ${OJ_IMAGE:?}
+    networks: [data]
+    entrypoint: [python, /app/deploy/prepare_database.py]
+    restart: "no"
+    healthcheck: {disable: true}
+    environment:
+      POSTGRES_DB: ${OJ_DATABASE:?}
+      POSTGRES_PASSWORD: ${OJ_DB_ROOT:?}
+      APP_DB_PASSWORD: ${OJ_DB_PASSWORD:?}
+    depends_on:
+      oj-postgres: {condition: service_healthy}
+
+  oj-redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    networks: [data]
+    command: [redis-server, --appendonly, "yes", --appendfsync, everysec, --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    volumes: [redis:/data]
+    mem_limit: 240m
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 2s
+      retries: 20
+
+  encoder:
+    image: ${OJ_ENCODER:?}
+    restart: unless-stopped
+    profiles: [semantic]
+    read_only: true
+    networks: [retrieval]
+    mem_limit: 448m
+    pids_limit: 32
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:size=16m]
+
+  backend:
+    image: ${OJ_IMAGE:?}
+    restart: unless-stopped
+    networks: [web, data, evaluation, retrieval]
+    ports: ["127.0.0.1:${OJ_HTTPS_PORT:-18443}:1443"]
+    volumes: [application:/data, cases:/data/test_case]
+    mem_limit: 1408m
+    pids_limit: 192
+    stop_grace_period: 45s
+    environment:
+      MAX_WORKER_NUM: "1"
+      OJ_RECOVERY_PROFILE: compact
+      OJ_HTTPS_MODE: direct
+      POSTGRES_USER: xmuoj_app
+      POSTGRES_DB: ${OJ_DATABASE:?}
+      POSTGRES_PASSWORD: ${OJ_DB_PASSWORD:?}
+      DJANGO_SUPERUSER_USERNAME: ${OJ_ADMIN_NAME:?}
+      DJANGO_SUPERUSER_PASSWORD: ${OJ_ADMIN_PASSWORD:-}
+      JUDGE_SERVER_TOKEN: ${OJ_JUDGE_TOKEN:?}
+      AGENT_MODEL_SCOPE: external
+      AGENT_MODEL_URL: ${OJ_PROVIDER_URL:-}
+      AGENT_MODEL_NAME: ${OJ_PROVIDER_NAME:-}
+      AGENT_MODEL_API_KEY: ${OJ_PROVIDER_KEY:-}
+      AGENT_MODEL_CONFIG_VERSION: ${OJ_PROVIDER_VERSION:-v1}
+      AGENT_MODEL_MODE: ${OJ_PROVIDER_MODE:-tools}
+      AGENT_DAILY_CALL_LIMIT: ${OJ_PROVIDER_LIMIT:-0}
+      AGENT_TIMEOUT_SECONDS: ${OJ_PROVIDER_TIMEOUT:-15}
+      AGENT_MAX_CONCURRENT: ${OJ_PROVIDER_PARALLEL:-1}
+      RAG_RETRIEVAL_BACKEND: ${OJ_RAG:-postgres}
+      RAG_QUERY_ENCODER: http://encoder:8080/v1/embeddings
+    depends_on:
+      db-init: {condition: service_completed_successfully}
+      oj-redis: {condition: service_healthy}
+
+  judge:
+    image: registry.cn-hongkong.aliyuncs.com/oj-image/judge:1.6.1@sha256:2dd902870f5e6f69866aa339a6a98b6da9eb1693e2e9936dce23d73203151501
+    profiles: [judge]
+    restart: unless-stopped
+    networks: [evaluation]
+    hostname: judge
+    environment:
+      TOKEN: ${OJ_JUDGE_TOKEN:?}
+      SERVICE_URL: http://judge:8080
+      BACKEND_URL: http://backend:8000/api/judge_server_heartbeat/
+    mem_limit: 768m
+    pids_limit: 192
+    volumes: [cases:/test_case:ro, scratch:/judger, judge-logs:/log]
+    depends_on:
+      backend: {condition: service_healthy}
+
+volumes:
+  application:
+  cases:
+  postgres:
+  redis:
+  scratch:
+  judge-logs:
+
+networks:
+  web:
+  data: {internal: true}
+  evaluation: {internal: true}
+  retrieval: {internal: true}
