@@ -1,0 +1,24 @@
+{
+  "logins": [
+    32,
+    28
+  ],
+  "attempts": [
+    "答案错误",
+    "答案正确"
+  ],
+  "automatic_runs": 0,
+  "rule_requests": 1,
+  "errors": [],
+  "changed_password": true,
+  "articles": [
+    "用圆圈画出广度优先搜索的层次",
+    "零步和不可达是两种情况",
+    "两条路同时到达一个地点"
+  ],
+  "matched_self_check": true,
+  "review": true,
+  "next_problem_count": 5,
+  "open_next": true,
+  "provider_calls": 0
+}
