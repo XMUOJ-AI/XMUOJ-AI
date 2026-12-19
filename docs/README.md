@@ -1,12 +1,16 @@
 # XMUOJ-AI 项目与后端文档
 
-2026-12-19 的增量工作见[一期联调与验收记录](reviews/phase1-2026-12-19/README.md)，含开发库复现步骤、测试证据及尚未完成的验收项。
+## 当前部署与试用
+
+请先读[二期交付决策](plans/phase2-deployment-decisions.md)和[分支核对](reviews/phase2/integration.md)。正式准备见[单机环境](../deploy/compact/README.md)与[冷备和恢复](../deploy/compact/RESTORE.md)。[合成数据演示](../tools/acceptance/compact/README.md)只用于空白隔离实例，未连接校内业务库。模型出站范围见[主动请求和数据边界](reviews/phase2/model-boundary.md)。
+
+2026-12-19 的一期工作见[一期联调与验收记录](reviews/phase1-2026-12-19/README.md)，含开发库复现步骤、测试证据及尚未完成的验收项。
 
 下列历史资料整理于 2026-10-07。代码基线为组织仓库的 `144410a5a1847afa443f6ee609e13fdc256e187d`。知识点模块以新包目标需求为准，但新包明确是 **0.9.9 评审稿，尚未冻结**；旧知识点模型不能直接作为实现依据。
 
-## 当前开发入口
+## 2026 年 10 月开发入口
 
-用户已授权暂缓评审排期并开始完整后端实施，代码位于 `duduking19` 分支。当前可执行工作契约在 `openapi/`、`schemas/`；原 ZIP 在归档中、原评审稿在 `knowledge/review-v0.9.9/`，均不因开发被改写或视为已签字。
+当时在 `duduking19` 分支开始后端实施。工作契约在 `openapi/`、`schemas/`；原 ZIP 在归档中、原评审稿在 `knowledge/review-v0.9.9/`，均不因开发被改写或视为已签字。
 
 - [后端开发与运行](backend-development.md)：环境、服务、数据准备及恢复入口。
 - [开发后的当前任务清单](plans/backend-follow-up-2026-10-07.md)：已完成内容及真实联调、试点、冻结和发布的后续责任。

@@ -2,6 +2,10 @@
 
 在线编程评测系统，包含用户端、管理端和后端服务，支持题目浏览、代码提交、比赛与排名、用户和题目管理。代码基于 OnlineJudge 项目扩展，由 XMUOJ-AI 组织维护。
 
+**先跑一次完整练习**　按[隔离演示](tools/acceptance/compact/README.md#先体验学生流程)在空数据卷中启动专用测试站，使用合成学生提交并查看真实判定、自查、复盘和下一题。首批 20 道练习可以再[追加 5 道前置练习](tools/acceptance/compact/README.md#追加前置练习)。题包和测试程序仅供项目组使用。
+
+**准备试用部署**　见[两核 4 GB 部署](deploy/compact/README.md)、[服务检查和恢复](deploy/compact/RESTORE.md)、[学生主动请求与出站限制](docs/reviews/phase2/model-boundary.md)及[首批题库](docs/reviews/phase2/problem-inventory.md)。生成 API 默认关闭。站内规则和复盘独立运行，CPU 语义检索可按需启用。
+
 [一期联调与验收记录](docs/reviews/phase1-2026-12-19/README.md)汇总了四个学生入口、可重复导入的图论题包、演示数据、并发与检索实测、模型联调和待确认项。
 
 ## 目录结构
@@ -12,6 +16,9 @@ XMUOJ-AI/
 ├── AGENTS.md              # AI 协作规则
 ├── .gitignore
 ├── .dockerignore          # 仓库根目录的 Docker 构建上下文规则
+├── deploy/compact/        # 单机 Compose、运行检查和冷备份
+├── tools/                 # 导入、评测、验收及交付
+├── docs/                  # 项目资料和测试记录
 ├── frontend/              # Vue 前端
 │   ├── README.md
 │   ├── package.json
@@ -27,7 +34,7 @@ XMUOJ-AI/
     └── deploy/
 ```
 
-前后端通过 HTTP API 通信。后端依赖 PostgreSQL、Redis；完整判题还需要独立部署判题服务器及沙箱，此仓库不包含这两个组件，也不包含完整的 Docker Compose 部署配置。
+前后端通过 HTTP API 通信。后端依赖 PostgreSQL 和 Redis。仓库内的[单机配置](deploy/compact/compose.yaml)可通过 judge 配置组接入固定版本的外部 JudgeServer 镜像。判题服务及沙箱的源码由配套项目维护。
 
 ## 技术与环境
 
@@ -129,6 +136,8 @@ python manage.py test --settings=oj.settings
 将 `problem` 替换为本次修改涉及的 Django 模块。测试使用数据库时，数据库用户需具备创建测试数据库的权限。历史 `run_test.py` 的退出码不能可靠反映检查失败，因此这里列出独立命令。
 
 ## 镜像与部署
+
+同机部署请按[单机步骤](deploy/compact/README.md)构建 `xmuoj-ai:compact`，账号与数据卷保存在代码仓库以外。下方命令单独构建与验证应用镜像。
 
 先完成前端生产构建，再在仓库根目录执行：
 
