@@ -10,6 +10,7 @@ from django.utils import timezone
 from knowledge.models import KnowledgePoint, KnowledgeDependency, ProblemKnowledge
 from learning.models import StudentKnowledgeState
 from learning.services import current_path
+from learning.review import recent_review
 from submission.models import Submission
 from rag.adapters import config
 from rag.models import RagDocument
@@ -29,6 +30,22 @@ def learning_path(user_id):
         return current_path(user_id)
     except ContractError:
         fail("DEPENDENCY_NOT_READY", "尚无可用的活动学习路径", 503, True)
+
+
+def review_topic(user_id, payload):
+    review = recent_review(user_id)
+    if review["version"] != payload.get("review_version"):
+        fail("DEPENDENCY_NOT_READY", "练习记录或资料已变化，请刷新学习反馈", 409)
+    topic = next((item for item in review["topics"] if item["code"] == payload.get("knowledge_code")), None)
+    if not topic or not topic["source"] or len(topic["source"]["excerpt"].strip()) < 8:
+        fail("DEPENDENCY_NOT_READY", "当前知识点暂无可引用的复习资料", 409)
+    return topic
+
+
+def verify_quote(topic, output):
+    quote = output.get("quote") if isinstance(output, dict) else None
+    if not isinstance(quote, str) or len(quote.strip()) < 8 or quote not in topic["source"]["excerpt"]:
+        fail("OUTPUT_BLOCKED", "复盘引文与当前资料不一致", 422)
 
 
 def model_ready():
@@ -71,6 +88,10 @@ def authorize_run(user, run_id, check_sources=True):
         sub = owned_submission(user.pk, run.submission_id)
         if run.input_payload.get("_submission_snapshot") != {"code_sha256": hashlib.sha256(sub.code.encode()).hexdigest(), "language": sub.language, "verdict": sub.result}:
             fail("DEPENDENCY_NOT_READY", "提交内容或判题结果已更新，请重新分析", 503, True)
+    if run.service_type == "learning_review":
+        topic = review_topic(user.pk, run.input_payload)
+        if run.status == "succeeded":
+            verify_quote(topic, run.output_payload)
     if run.service_type == "learning_path_explanation":
         try:
             path = learning_path(user.pk)
@@ -139,6 +160,8 @@ def create_run(user, data, key):
         conversation = AgentConversation.objects.select_for_update().filter(pk=data["conversation_id"], user=user, problem=problem, status="active").first()
         if not conversation:
             fail("CONVERSATION_NOT_FOUND", "会话不存在或不匹配", 404)
+    if service == "learning_review":
+        review_topic(user.pk, data)
     if service == "learning_path_explanation":
         path = learning_path(user.pk)
         if data.get("path_id") and data["path_id"] != path["path_id"]:
@@ -166,7 +189,9 @@ def create_run(user, data, key):
             fail("RATE_LIMITED", "当前会话已有运行", 429, True)
         context["hint_level"] = conversation.current_hint_level + 1
         payload["expected_hint_level"] = conversation.current_hint_level + 1
-    problem_ids = [problem._id] if problem else [x["problem_id"] for x in path["steps"] if x["problem_id"]]
+    problem_ids = [problem._id] if problem else []
+    if service == "learning_path_explanation":
+        problem_ids = [x["problem_id"] for x in path["steps"] if x["problem_id"]]
     knowledge_ids = set(ProblemKnowledge.objects.filter(problem___id__in=problem_ids, review_status="approved").values_list("knowledge_point_id", flat=True))
     if service in ("socratic_hint", "learning_path_explanation"):
         knowledge_ids.update(StudentKnowledgeState.objects.filter(user_id=user.pk).values_list("knowledge_point_id", flat=True))

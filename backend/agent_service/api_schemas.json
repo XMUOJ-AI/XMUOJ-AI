@@ -12,6 +12,9 @@
       },
       {
         "$ref": "#/definitions/LearningPathExplanationRunRequest"
+      },
+      {
+        "$ref": "#/definitions/LearningReviewRunRequest"
       }
     ]
   },
@@ -193,7 +196,8 @@
           "submission_feedback",
           "code_explanation",
           "socratic_hint",
-          "learning_path_explanation"
+          "learning_path_explanation",
+          "learning_review"
         ]
       },
       "status": {
@@ -233,6 +237,9 @@
           },
           {
             "$ref": "#/definitions/LearningPathExplanationResult"
+          },
+          {
+            "$ref": "#/definitions/LearningReviewResult"
           }
         ]
       },
@@ -800,6 +807,69 @@
       },
       "request_id": {
         "type": "string"
+      }
+    }
+  },
+  "LearningReviewRunRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "service_type",
+      "knowledge_code",
+      "review_version",
+      "options"
+    ],
+    "properties": {
+      "service_type": {
+        "type": "string",
+        "enum": [
+          "learning_review"
+        ]
+      },
+      "knowledge_code": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "review_version": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "options": {
+        "$ref": "#/definitions/RunOptions"
+      }
+    }
+  },
+  "LearningReviewResult": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "overview",
+      "quote",
+      "next_action",
+      "contains_full_solution"
+    ],
+    "properties": {
+      "overview": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      },
+      "quote": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 160
+      },
+      "next_action": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "contains_full_solution": {
+        "type": "boolean",
+        "enum": [
+          false
+        ]
       }
     }
   }

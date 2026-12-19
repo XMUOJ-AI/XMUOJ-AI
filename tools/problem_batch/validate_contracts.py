@@ -115,9 +115,10 @@ def validate_openapi_contracts():
 
     agent_spec = yaml.safe_load((OPENAPI / "agent-api-v1.yaml").read_text(encoding="utf-8"))
     create_run = agent_spec["components"]["schemas"]["CreateRunRequest"]
-    assert len(create_run["oneOf"]) == 4
+    assert len(create_run["oneOf"]) == 5
+    assert create_run["discriminator"]["mapping"]["learning_review"] == "#/components/schemas/LearningReviewRunRequest"
     result = agent_spec["components"]["schemas"]["Run"]["properties"]["result"]
-    assert len(result["oneOf"]) == 5
+    assert len(result["oneOf"]) == 6
     assert {"type": "object", "nullable": True, "enum": [None]} in result["oneOf"]
 
 

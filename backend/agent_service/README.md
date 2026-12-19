@@ -6,6 +6,12 @@
 
 新增 `/api/agent/v1/conversations` 以 `{"problem_id":"P001","service_type":"socratic_hint"}` 创建或返回本人活动会话，HTTP 201/200，重复不会重置倒计时。默认等待 180 秒；每次请求必须含自己的解题思路，成功发布后才增加提示级别，共三级。任何模型工具都不能调整层级、评分、学习路径或提交代码。
 
+## 学习复盘
+
+学生通过 `GET /api/learning/review` 获取本人最近七天内至多 50 次已评分的公开练习。初次打开只看规则反馈和课程摘录。选定一个有可用资料的知识点后，使用 `learning_review`、`knowledge_code`、`review_version` 和 `options` 创建运行。该运行不提供工具，模型只接收该知识点的统计、规则建议和摘录。引文必须是当前摘录内连续的 8 至 160 字。重判、资料权限或内容变化会使旧版本失效。引文匹配不能证明其余文字正确。
+
+部署前执行 `python manage.py migrate`，其中 `0002_learning_review` 调整服务类型约束。有新类型运行记录时，直接反向迁移会违反旧约束。回退前请先停写，核对备份和新增记录的保留方案。
+
 ## 学生输出政策
 
 默认只提供提示、自然语言解释和文字步骤式伪代码。代码解读仍可解释本人提交的意图、错误、复杂度和改进方向，通过 `code_refs` 引用行号；不复制源码，也不输出修复代码。变量名、数学式、`O(n log n)` 等复杂度和 `L1-L3` 行号可保留。文字伪代码例如“队列非空时取出首项，再检查未访问的邻居”，不能用实际语言的赋值、调用、循环语法冒充伪代码。
@@ -15,6 +21,7 @@
 | submission_feedback | verdict_summary、likely_causes[].cause/check_first、next_question | confidence、knowledge_refs；引用文本也经过安全检查 |
 | code_explanation | summary、sections[].title/explanation、complexity.assumptions、improvement_directions | code_refs仅行号；complexity.time/space仅复杂度说明 |
 | socratic_hint | question、focus | hint_level由服务端确认，next_hint_available_at由服务端生成 |
+| learning_review | overview、next_action | quote 须逐字匹配当前可见摘录 |
 | learning_path_explanation | overview、steps[].reason、next_action | path_id及所有步骤的order/knowledge_code必须保持已有路径 |
 
 所有文本字段都经过同一检查。`contains_full_solution=false` 是保留的兼容字段，不是模型的安全证明或审核凭据。检查不只查 `main`/`solve`：无围栏的顶层 Python、常见语言代码结构、调用/赋值、代码围栏、嵌套 JSON 字符串和常见编码伪装都会被拒绝。无法安全展示的内容整份阻断，返回 `AGENT_OUTPUT_BLOCKED`，不发布部分结果，也不推进提示层级。裸标识符或单独数学式不会仅因可被 Python AST 解析就认定为代码。

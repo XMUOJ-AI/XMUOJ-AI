@@ -152,6 +152,42 @@ class Fixture:
 
 @override_settings(ROOT_URLCONF="agent_service.tests_urls", AGENT_MODEL_URL="http://127.0.0.1/fixture", AGENT_MODEL_NAME="fixture", AGENT_THINK_SECONDS=0)
 class AgentTests(Fixture, TestCase):
+    def test_review_only_sends_aggregate_and_blocks_invented_or_revoked_sources(self):
+        from learning.ratings import replay_user
+        from learning.review import recent_review
+        from rag.services import ingest_document
+        from rag.models import RagDocument
+        replay_user(self.user.pk)
+        excerpt = "分层遍历时，先确认队列中各个节点的距离。"
+        ingest_document(self.author, {"title": "广度优先搜索", "source_type": "lecture", "source_id": "review",
+                                      "content": excerpt, "metadata": {"knowledge_id": self.point.pk}, "status": "active"})
+        payload = {"service_type": "learning_review", "options": {"language": "zh-CN"}, "knowledge_code": self.point.code,
+                   "review_version": recent_review(self.user.pk)["version"]}
+        self.post("runs", dict(payload, user_id=self.other.pk), 400)
+        self.post("runs", dict(payload, review_version="0"*64), 409)
+        output = {"overview": "目前只有一道题的尝试。", "quote": "先确认队列中各个节点的距离",
+                  "next_action": "试着手推一次队列的变化。", "contains_full_solution": False}
+        bad = self.create(payload)
+        with patch("agent_service.provider.complete", return_value=response(dict(output, quote="这段引用在可见资料中并不存在"))):
+            runtime.execute(bad.pk)
+        bad.refresh_from_db()
+        self.assertEqual((bad.status, bad.output_payload), ("blocked", None))
+        run = self.create(payload)
+        with patch("agent_service.provider.complete", return_value=response(output)) as model:
+            runtime.execute(run.pk)
+        messages, tools, _ = model.call_args.args
+        self.assertEqual(tools, [])
+        self.assertNotIn(self.sub.code, str(messages))
+        self.assertEqual(set(json.loads(messages[1]["content"])), {"reading", "topic"})
+        self.assertEqual(services.authorize_run(self.user, run.pk).output_payload, output)
+        cached = self.create(payload)
+        self.assertEqual(cached.cached_from_id, run.pk)
+        RagDocument.objects.filter(source_id="review").update(access_scope="teacher")
+        for item in (run, cached):
+            with self.assertRaises(ContractError):
+                services.authorize_run(self.user, item.pk)
+        self.post("runs", payload, 409)
+
     def test_http_session_csrf_input_and_missing_provider(self):
         self.client.logout()
         self.post("runs", self.payload(), 401)

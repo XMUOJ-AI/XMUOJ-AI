@@ -5,8 +5,8 @@ from jsonschema import Draft7Validator, FormatChecker
 from utils.contract_api import ContractError
 
 API_SCHEMAS = json.loads(Path(__file__).with_name("api_schemas.json").read_text(encoding="utf-8"))
-RESULT_SCHEMAS = dict(zip(("submission_feedback", "code_explanation", "socratic_hint", "learning_path_explanation"),
-                          ("SubmissionFeedbackResult", "CodeExplanationResult", "SocraticHintResult", "LearningPathExplanationResult")))
+RESULT_SCHEMAS = dict(zip(("submission_feedback", "code_explanation", "socratic_hint", "learning_path_explanation", "learning_review"),
+                          ("SubmissionFeedbackResult", "CodeExplanationResult", "SocraticHintResult", "LearningPathExplanationResult", "LearningReviewResult")))
 SIGNATURES = {
     "get_student_profile": ("user_id",), "get_weak_points": ("user_id",), "get_learning_path": ("user_id",),
     "get_problem_info": ("problem_id",), "get_knowledge_dependencies": ("knowledge_id",),
@@ -18,6 +18,7 @@ SIGNATURES = {
     "get_student_problem_history": ("user_id", "problem_id"), "search_rag": ("query", "problem_id", "knowledge_id"),
 }
 ALLOWLIST = {
+    "learning_review": (),
     "learning_path_explanation": ("get_student_profile", "get_weak_points", "get_learning_path", "get_problem_info", "get_knowledge_dependencies", "search_rag"),
     "submission_feedback": ("get_problem_summary", "get_error_patterns", "get_algorithm_template", "get_knowledge_context", "get_student_recent_submissions", "search_rag"),
     "socratic_hint": ("get_problem_info", "get_problem_knowledge", "get_student_profile", "search_rag", "get_hint_level", "save_agent_conversation"),

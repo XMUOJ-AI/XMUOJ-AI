@@ -12,7 +12,7 @@ from . import provider
 from .contracts import RESULT_SCHEMAS, model_tools, result_schema, validate_api
 from .models import AgentRun, AgentConversation, AgentDispatch
 from .safety import check_output
-from .services import authorize_run, model_ready
+from .services import authorize_run, model_ready, review_topic, verify_quote
 from .tools import ToolContext, append_message, dispatch, owned_submission, submission_data, timestamp
 
 
@@ -62,8 +62,15 @@ def execute(run_id):
         if run.conversation_id:
             messages = list(run.conversation.messages.order_by("-sequence").values("role", "content")[:10])
             initial["conversation_history"] = list(reversed(messages))
+        instruction = SYSTEM
+        if run.service_type == "learning_review":
+            topic = review_topic(run.user_id, run.input_payload)
+            initial = {"topic": {key: topic[key] for key in ("name", "attempts", "accepted", "problems", "advice")},
+                       "reading": topic["source"]["excerpt"]}
+            instruction += ("仅依据近七天该知识点的汇总和所附资料复盘。quote 必须逐字摘录 reading 中连续的 8 至 160 个字符。"
+                            "不推断学生代码和个人特征，不给掌握结论，不杜撰资料。提出一个可执行的复习步骤。")
         schema = result_schema(run.service_type)
-        messages = [{"role": "system", "content": SYSTEM + "\n输出Schema：" + json.dumps(schema, ensure_ascii=False)},
+        messages = [{"role": "system", "content": instruction + "\n输出Schema：" + json.dumps(schema, ensure_ascii=False)},
                     {"role": "user", "content": json.dumps(initial, ensure_ascii=False, default=str)}]
         output = None
         for _ in range(9):
@@ -103,6 +110,8 @@ def execute(run_id):
             raise ContractError("AGENT_PROVIDER_TIMEOUT", "运行超过30秒", 504, retryable=True)
         validate_api(RESULT_SCHEMAS[run.service_type], output, output=True)
         check_output(output)
+        if run.service_type == "learning_review":
+            verify_quote(topic, output)
         if token_count(json.dumps(output, ensure_ascii=False)) > 2000:
             raise ContractError("AGENT_BUDGET_EXCEEDED", "输出正文超过词元限制", 429)
         if path and (output["path_id"] != path["path_id"] or [(x["order"], x["knowledge_code"])

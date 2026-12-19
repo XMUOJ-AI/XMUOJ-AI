@@ -360,9 +360,11 @@ components:
       - $ref: '#/components/schemas/CodeExplanationRunRequest'
       - $ref: '#/components/schemas/SocraticHintRunRequest'
       - $ref: '#/components/schemas/LearningPathExplanationRunRequest'
+      - $ref: '#/components/schemas/LearningReviewRunRequest'
       discriminator:
         propertyName: service_type
         mapping:
+          learning_review: '#/components/schemas/LearningReviewRunRequest'
           submission_feedback: '#/components/schemas/SubmissionFeedbackRunRequest'
           code_explanation: '#/components/schemas/CodeExplanationRunRequest'
           socratic_hint: '#/components/schemas/SocraticHintRunRequest'
@@ -448,6 +450,53 @@ components:
           description: 缺省时读取当前用户的活动路径。
         options:
           $ref: '#/components/schemas/RunOptions'
+    LearningReviewRunRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - service_type
+      - knowledge_code
+      - review_version
+      - options
+      properties:
+        service_type:
+          type: string
+          enum:
+          - learning_review
+        knowledge_code:
+          type: string
+          minLength: 1
+          maxLength: 200
+        review_version:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        options:
+          $ref: '#/components/schemas/RunOptions'
+    LearningReviewResult:
+      type: object
+      additionalProperties: false
+      required:
+      - overview
+      - quote
+      - next_action
+      - contains_full_solution
+      properties:
+        overview:
+          type: string
+          minLength: 1
+          maxLength: 400
+        quote:
+          type: string
+          minLength: 8
+          maxLength: 160
+        next_action:
+          type: string
+          minLength: 1
+          maxLength: 300
+        contains_full_solution:
+          type: boolean
+          enum:
+          - false
     RunOptions:
       type: object
       additionalProperties: false
@@ -502,6 +551,7 @@ components:
           - code_explanation
           - socratic_hint
           - learning_path_explanation
+          - learning_review
         status:
           type: string
           enum:
@@ -524,6 +574,7 @@ components:
           - $ref: '#/components/schemas/CodeExplanationResult'
           - $ref: '#/components/schemas/SocraticHintResult'
           - $ref: '#/components/schemas/LearningPathExplanationResult'
+          - $ref: '#/components/schemas/LearningReviewResult'
         error_detail:
           oneOf:
           - $ref: '#/components/schemas/RunErrorDetail'

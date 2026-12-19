@@ -5,7 +5,7 @@ from django.db import models
 from django.db.models import Q
 from utils.models import JSONField
 
-SERVICES = ("submission_feedback", "code_explanation", "socratic_hint", "learning_path_explanation")
+SERVICES = ("submission_feedback", "code_explanation", "socratic_hint", "learning_path_explanation", "learning_review")
 RUN_STATES = ("queued", "running", "succeeded", "failed", "blocked", "cancelled")
 
 
