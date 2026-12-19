@@ -1,0 +1,162 @@
+{
+  "submissions": 420,
+  "history": 420,
+  "processed": 420,
+  "accepted": 280,
+  "wrong": 140,
+  "groups": [
+    {
+      "group": "initial",
+      "submissions": 60,
+      "expected_passed": 40,
+      "mismatches_before_review": []
+    },
+    {
+      "group": "1a",
+      "submissions": 60,
+      "expected_passed": 40,
+      "mismatches_before_review": []
+    },
+    {
+      "group": "2a",
+      "submissions": 60,
+      "expected_passed": 40,
+      "mismatches_before_review": []
+    },
+    {
+      "group": "4a",
+      "submissions": 60,
+      "expected_passed": 40,
+      "mismatches_before_review": []
+    },
+    {
+      "group": "4b",
+      "submissions": 60,
+      "expected_passed": 40,
+      "mismatches_before_review": [
+        {
+          "problem": "COOL",
+          "expected": 0,
+          "actual": 2
+        }
+      ]
+    },
+    {
+      "group": "2b",
+      "submissions": 60,
+      "expected_passed": 40,
+      "mismatches_before_review": [
+        {
+          "problem": "WALK",
+          "expected": 0,
+          "actual": 2
+        },
+        {
+          "problem": "BFS",
+          "expected": 0,
+          "actual": 2
+        },
+        {
+          "problem": "FERRY",
+          "expected": 0,
+          "actual": 2
+        },
+        {
+          "problem": "MUTUAL",
+          "expected": 0,
+          "actual": 2
+        },
+        {
+          "problem": "PREFIX",
+          "expected": 0,
+          "actual": 2
+        },
+        {
+          "problem": "COUNT",
+          "expected": 0,
+          "actual": 2
+        }
+      ]
+    },
+    {
+      "group": "1b",
+      "submissions": 60,
+      "expected_passed": 40,
+      "mismatches_before_review": []
+    }
+  ],
+  "results": [
+    {
+      "problem": "XMUOJ-COOL",
+      "previous": 2,
+      "revision": 3,
+      "expected": 0,
+      "after": 0,
+      "max_case_cpu_ms": 14,
+      "max_case_wall_ms": 23,
+      "active_scores": 1
+    },
+    {
+      "problem": "XMUOJ-WALK",
+      "previous": 2,
+      "revision": 3,
+      "expected": 0,
+      "after": 0,
+      "max_case_cpu_ms": 96,
+      "max_case_wall_ms": 255,
+      "active_scores": 1
+    },
+    {
+      "problem": "XMUOJ-BFS",
+      "previous": 2,
+      "revision": 3,
+      "expected": 0,
+      "after": 0,
+      "max_case_cpu_ms": 25,
+      "max_case_wall_ms": 124,
+      "active_scores": 1
+    },
+    {
+      "problem": "XMUOJ-FERRY",
+      "previous": 2,
+      "revision": 3,
+      "expected": 0,
+      "after": 0,
+      "max_case_cpu_ms": 30,
+      "max_case_wall_ms": 43,
+      "active_scores": 1
+    },
+    {
+      "problem": "XMUOJ-MUTUAL",
+      "previous": 2,
+      "revision": 3,
+      "expected": 0,
+      "after": 0,
+      "max_case_cpu_ms": 20,
+      "max_case_wall_ms": 30,
+      "active_scores": 1
+    },
+    {
+      "problem": "XMUOJ-PREFIX",
+      "previous": 2,
+      "revision": 3,
+      "expected": 0,
+      "after": 0,
+      "max_case_cpu_ms": 15,
+      "max_case_wall_ms": 44,
+      "active_scores": 1
+    },
+    {
+      "problem": "XMUOJ-COUNT",
+      "previous": 2,
+      "revision": 3,
+      "expected": 0,
+      "after": 0,
+      "max_case_cpu_ms": 96,
+      "max_case_wall_ms": 118,
+      "active_scores": 1
+    }
+  ],
+  "automatic_runs": 0,
+  "provider_calls": 0
+}

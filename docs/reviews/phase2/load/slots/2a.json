@@ -1,0 +1,182 @@
+{
+  "accepted": 40,
+  "active_seconds": 2.63,
+  "attempts": {
+    "problem": 60,
+    "refresh": 60,
+    "review": 60,
+    "submit": 60
+  },
+  "automatic_provider_attempts": 0,
+  "automatic_runs": 0,
+  "drain_seconds": 50.36,
+  "duplicate_grades": 0,
+  "errors": {},
+  "exercise_pool": 25,
+  "failed": 0,
+  "failure_rate": 0.0,
+  "judge_ms": {
+    "commit_to_profile": {
+      "max": 2961.65,
+      "n": 60,
+      "p50": 260.15,
+      "p95": 1961.51,
+      "p99": 2961.65
+    },
+    "judging_to_verdict_statement": {
+      "max": 10237.75,
+      "n": 60,
+      "p50": 296.99,
+      "p95": 1798.61,
+      "p99": 10237.75
+    },
+    "sandbox_cases_sum": {
+      "max": 13365,
+      "n": 60,
+      "p50": 345,
+      "p95": 2508,
+      "p99": 13365
+    },
+    "submit_to_judging": {
+      "max": 49322.72,
+      "n": 60,
+      "p50": 7192.58,
+      "p95": 46578.14,
+      "p99": 49322.72
+    },
+    "submit_to_profile": {
+      "max": 50199.06,
+      "n": 60,
+      "p50": 7864.64,
+      "p95": 48536.72,
+      "p99": 50199.06
+    },
+    "terminal_write_to_commit": {
+      "max": 1868.49,
+      "n": 60,
+      "p50": 24.29,
+      "p95": 196.28,
+      "p99": 1868.49
+    }
+  },
+  "judge_slot_ceiling": 2,
+  "judged": 60,
+  "lost": 0,
+  "machine": {
+    "arch": "aarch64",
+    "average_cpu_busy_pct": 74.67,
+    "cgroup_events_delta": {
+      "backend": {
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0
+      },
+      "encoder": {
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0
+      },
+      "judge": {
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0
+      },
+      "oj-postgres": {
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0
+      },
+      "oj-redis": {
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0
+      }
+    },
+    "cgroup_peak_current_MiB": {
+      "backend": 299.3,
+      "encoder": 81.8,
+      "judge": 76.77,
+      "oj-postgres": 161.54,
+      "oj-redis": 8.28
+    },
+    "container_restart_counts": {
+      "backend": 0,
+      "encoder": 0,
+      "judge": 0,
+      "oj-postgres": 0,
+      "oj-redis": 0
+    },
+    "cpus": 2,
+    "elapsed_including_setup_s": 66.81,
+    "max_sample_gap_s": 1.229,
+    "memory_MiB": 3905.91,
+    "minutes_including_setup": [
+      {
+        "busy_pct": 78.0,
+        "cpu_pressure_pct": 54.47,
+        "elapsed_s": 60.42,
+        "io_pressure_pct": 3.33,
+        "memory_pressure_pct": 0.0
+      }
+    ],
+    "peak_swap_MiB": 0.0,
+    "peak_used_MiB": 959.27,
+    "sample_seconds": 1,
+    "samples": 66,
+    "swap_total_MiB": 0.0,
+    "vm_delta": {
+      "oom_kill": 0,
+      "pswpin": 0,
+      "pswpout": 0
+    }
+  },
+  "mode": "burst",
+  "ms": {
+    "ordinary_reads": {
+      "max": 507.9,
+      "n": 120,
+      "p50": 194.49,
+      "p95": 443.03,
+      "p99": 482.39
+    },
+    "problem": {
+      "max": 507.9,
+      "n": 60,
+      "p50": 259.96,
+      "p95": 463.46,
+      "p99": 507.9
+    },
+    "refresh": {
+      "max": 1031.37,
+      "n": 60,
+      "p50": 635.97,
+      "p95": 1019.55,
+      "p99": 1031.37
+    },
+    "review": {
+      "max": 282.0,
+      "n": 60,
+      "p50": 139.15,
+      "p95": 269.16,
+      "p99": 282.0
+    },
+    "submit": {
+      "max": 474.58,
+      "n": 60,
+      "p50": 255.12,
+      "p95": 441.12,
+      "p99": 474.58
+    }
+  },
+  "queue_peaks": {
+    "judge_slots": 2,
+    "learning_waiting": 4,
+    "queued": 58,
+    "running": 4
+  },
+  "requests": 240,
+  "sessions": 60,
+  "setup_s": 12.87,
+  "unprocessed": 0,
+  "verdict_errors": 0
+}

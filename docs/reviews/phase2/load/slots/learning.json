@@ -1,0 +1,16 @@
+{
+  "accepted": 280,
+  "candidates": 440,
+  "distinct_problems": 25,
+  "distinct_students": 440,
+  "excluded": 0,
+  "processed_revision": 440,
+  "repeated_attempts": 0,
+  "verdict_counts": {
+    "-1": 160,
+    "0": 280
+  },
+  "visible_practice": 440,
+  "with_current_history": 440,
+  "with_current_mapping": 440
+}

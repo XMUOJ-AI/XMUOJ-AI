@@ -1,0 +1,46 @@
+{
+  "verdict_mismatches": [
+    {
+      "problem": "XMUOJ-COUNT",
+      "expected": 0,
+      "actual": 2,
+      "max_cpu_ms": 404,
+      "max_wall_ms": 5285
+    },
+    {
+      "problem": "XMUOJ-MUTUAL",
+      "expected": 0,
+      "actual": 2,
+      "max_cpu_ms": 213,
+      "max_wall_ms": 4040
+    },
+    {
+      "problem": "XMUOJ-WALK",
+      "expected": 0,
+      "actual": 2,
+      "max_cpu_ms": 278,
+      "max_wall_ms": 4590
+    },
+    {
+      "problem": "XMUOJ-BFS",
+      "expected": 0,
+      "actual": 2,
+      "max_cpu_ms": 246,
+      "max_wall_ms": 3375
+    },
+    {
+      "problem": "XMUOJ-PREFIX",
+      "expected": 0,
+      "actual": 2,
+      "max_cpu_ms": 210,
+      "max_wall_ms": 4683
+    },
+    {
+      "problem": "XMUOJ-FERRY",
+      "expected": 0,
+      "actual": 2,
+      "max_cpu_ms": 276,
+      "max_wall_ms": 3802
+    }
+  ]
+}

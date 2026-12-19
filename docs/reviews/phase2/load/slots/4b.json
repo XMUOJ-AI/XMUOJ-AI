@@ -1,0 +1,11 @@
+{
+  "verdict_mismatches": [
+    {
+      "problem": "XMUOJ-COOL",
+      "expected": 0,
+      "actual": 2,
+      "max_cpu_ms": 222,
+      "max_wall_ms": 3077
+    }
+  ]
+}

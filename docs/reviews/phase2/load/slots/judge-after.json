@@ -1,0 +1,43 @@
+{
+  "checks": {
+    "web_and_workers": true,
+    "production_settings": true,
+    "redis": true,
+    "external_scope": true,
+    "code_stays_local": true,
+    "generation_policy": true,
+    "restricted_database_role": true,
+    "migrations": true,
+    "judge_heartbeat": true,
+    "recommendable_problems": true,
+    "pgvector": true,
+    "index_complete": true,
+    "encoder": true
+  },
+  "warnings": [
+    "bootstrap_password_in_environment"
+  ],
+  "generation": "disabled",
+  "active_judges": 1,
+  "judge": {
+    "per_server_ceiling": 1,
+    "queued": 0,
+    "running": 0,
+    "failed": 0,
+    "minutes": 120,
+    "recent_done": 440,
+    "wall_timeouts": 0,
+    "cpu_timeouts": 0,
+    "system_errors": 0
+  },
+  "practice": {
+    "visible": 25,
+    "files_valid": 25,
+    "mapped_and_eligible": 25
+  },
+  "readings": {
+    "eligible_chunks": 33,
+    "current_vectors": 33
+  },
+  "ok": true
+}
