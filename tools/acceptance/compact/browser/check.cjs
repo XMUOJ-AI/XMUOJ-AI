@@ -10,7 +10,7 @@ const { mode, user, original, changed, correct, mutant } = JSON.parse(readFileSy
 assert(/^qa_web_[0-9a-f]{10}$/.test(user) && original.length === 32 && changed.length === 28)
 let stage = 'launch'
 let explicitCheck = false
-const result = { user, logins: [], attempts: [], automatic_runs: 0, rule_requests: 0, errors: [] }
+const result = { user, logins: [], attempts: [], submission_posts: 0, automatic_runs: 0, rule_requests: 0, errors: [] }
 
 async function post (page, endpoint, trigger) {
   const [response] = await Promise.all([
@@ -35,6 +35,7 @@ async function login (browser, password) {
   })
   page.on('pageerror', e => result.errors.push([stage, e.name]))
   page.on('request', r => {
+    if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/submission') result.submission_posts++
     if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/agent/v1/runs') {
       if (explicitCheck) result.rule_requests++
       else result.automatic_runs++
@@ -82,11 +83,26 @@ async function edit (page, source) {
   await page.keyboard.insertText(source)
 }
 
-async function submit (page, expected) {
+async function submit (page, expected, interruptRead = false) {
   stage = 'submit'
   const editor = page.locator('#submit-code')
   const data = await post(page, '/api/submission', () => editor.locator('button.ivu-btn-warning').click())
   assert(data.submission_id)
+  if (interruptRead) {
+    stage = 'recover verdict'
+    const receipt = url => url.origin === origin && url.pathname === '/api/submission' && url.searchParams.get('id') === String(data.submission_id)
+    await page.route(receipt, route => {
+      assert.equal(route.request().method(), 'GET')
+      return route.abort('internetdisconnected')
+    }, { times: 1 })
+    const retry = editor.locator('button.refresh-verdict')
+    await retry.waitFor()
+    assert((await editor.locator('.judge-note').innerText()).includes('无需重新提交'))
+    const resumed = page.waitForResponse(r => r.request().method() === 'GET' && receipt(new URL(r.url())))
+    await retry.click()
+    assert((await resumed).ok())
+    result.retried_verdict_without_resubmitting = true
+  }
   stage = 'judge'
   const verdict = editor.locator('.status .ivu-tag').filter({ hasText: expected })
   await verdict.waitFor({ timeout: 30000 })
@@ -139,7 +155,7 @@ async function practice (page) {
   await page.goto(origin + '/problem/XMUOJ-BFS')
   await page.getByText('当前未启用生成引导', { exact: false }).first().waitFor()
   await edit(page, mutant)
-  const tag = await submit(page, '答案错误')
+  const tag = await submit(page, '答案错误', true)
   stage = 'open self-check'
   await tag.click()
   const box = page.locator('details.live-analysis')
@@ -190,6 +206,7 @@ async function main () {
       await practice(await login(browser, changed))
     }
     assert.equal(result.automatic_runs, 0)
+    assert.equal(result.submission_posts, result.attempts.length)
     assert.deepEqual(result.errors, [])
   } finally {
     await browser.close()
