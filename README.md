@@ -2,6 +2,8 @@
 
 在线编程评测系统，包含用户端、管理端和后端服务，支持题目浏览、代码提交、比赛与排名、用户和题目管理。代码基于 OnlineJudge 项目扩展，由 XMUOJ-AI 组织维护。
 
+**[二期验收报告](docs/reviews/phase2/README.md)**　查看 25 道练习、两核同机判题、断线恢复、学生主动引导和飞书问题的复测结果。
+
 **先跑一次完整练习**　按[隔离演示](tools/acceptance/compact/README.md#先体验学生流程)在空数据卷中启动专用测试站，使用合成学生提交并查看真实判定、自查、复盘和下一题。首批 20 道练习可以再[追加 5 道前置练习](tools/acceptance/compact/README.md#追加前置练习)。题包和测试程序仅供项目组使用。
 
 **准备试用部署**　见[两核 4 GB 部署](deploy/compact/README.md)、[服务检查和恢复](deploy/compact/RESTORE.md)、[学生主动请求与出站限制](docs/reviews/phase2/model-boundary.md)及[首批题库](docs/reviews/phase2/problem-inventory.md)。生成 API 默认关闭。站内规则和复盘独立运行，CPU 语义检索可按需启用。

@@ -2,6 +2,8 @@
 
 ## 当前部署与试用
 
+[二期验收报告](reviews/phase2/README.md)汇总本地部署、25 道练习、判题与学习记录、断线恢复、模型边界和负载实测。[飞书问题逐项核对](reviews/phase2/feishu.md)列出仍待复测的 Windows 项。
+
 请先读[二期交付决策](plans/phase2-deployment-decisions.md)和[分支核对](reviews/phase2/integration.md)。正式准备见[单机环境](../deploy/compact/README.md)与[冷备和恢复](../deploy/compact/RESTORE.md)。[合成数据演示](../tools/acceptance/compact/README.md)只用于空白隔离实例，未连接校内业务库。模型出站范围见[主动请求和数据边界](reviews/phase2/model-boundary.md)。
 
 2026-12-19 的一期工作见[一期联调与验收记录](reviews/phase1-2026-12-19/README.md)，含开发库复现步骤、测试证据及尚未完成的验收项。
