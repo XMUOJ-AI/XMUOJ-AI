@@ -282,6 +282,8 @@ export const m = {
   Judge_received: 'Submission saved. You can leave this page while judging continues.',
   Refresh_verdict: 'Refresh verdict',
   Submission_unconfirmed: 'Check your submission history before trying again. The server did not confirm receipt.',
+  Retry_practice: 'Retry submission',
+  Practice_retry_note: 'No receipt yet. Retry with the same code and language to avoid grading twice. A change creates a new submission.',
   Pending: 'Pending',
   Partial_Accepted: 'Partial Accepted',
   Compile_Error: 'Compile Error',

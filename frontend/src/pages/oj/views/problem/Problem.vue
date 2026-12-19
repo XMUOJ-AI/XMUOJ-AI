@@ -88,6 +88,10 @@
                 </Alert>
               </template>
             </div>
+            <div v-else-if="canRetryPractice" class="status pending-receipt" role="status">
+              <p class="judge-note">{{$t('m.Practice_retry_note')}}</p>
+              <router-link :to="submissionRoute">{{$t('m.Submissions')}}</router-link>
+            </div>
             <div v-else-if="problem.my_status === 0">
               <Alert type="success" show-icon>{{$t('m.You_have_solved_the_problem')}}</Alert>
             </div>
@@ -118,6 +122,7 @@
                     :disabled="!problem.id || problemSubmitDisabled || submitted"
                     class="fl-right">
               <span v-if="submitting">{{$t('m.Submitting')}}</span>
+              <span v-else-if="canRetryPractice">{{$t('m.Retry_practice')}}</span>
               <span v-else>{{$t('m.Submit')}}</span>
             </Button>
           </Col>
@@ -230,6 +235,7 @@
   import CodeMirror from '@oj/components/CodeMirror.vue'
   import ProblemGuidance from './ProblemGuidance.vue'
   import storage from '@/utils/storage'
+  import { requestKey } from '@/utils/requestKey'
   import {FormMixin} from '@oj/components/mixins'
   import {JUDGE_STATUS, CONTEST_STATUS, buildProblemCodeKey} from '@/utils/constants'
   import api from '@oj/api'
@@ -275,6 +281,7 @@
         submissionId: '',
         submitted: false,
         pollPaused: false,
+        pendingPractice: null,
         refreshStatus: null,
         submissionEpoch: 0,
         problemEpoch: 0,
@@ -300,21 +307,31 @@
       ...mapActions(['changeDomTitle']),
       loadDraft ({problemID, contestID}) {
         this.code = ''
+        this.pendingPractice = null
         let draft
         try {
-          draft = storage.get(buildProblemCodeKey(problemID, contestID))
+          draft = storage.get(buildProblemCodeKey(problemID, contestID, this.studentId))
+          // Older versions stored drafts under the guest key. Never attach a retry to those drafts.
+          if (!draft && this.studentId) draft = storage.get(buildProblemCodeKey(problemID, contestID))
         } catch {
           return
         }
         if (typeof draft?.code !== 'string') return
+        if (draft.studentId && draft.studentId !== this.studentId) return
         this.language = draft.language
         this.code = draft.code
         this.theme = draft.theme
+        if (!contestID && this.studentId && draft.studentId === this.studentId && /^web-[a-f0-9-]{32,36}$/.test(draft.attemptKey)) {
+          this.pendingPractice = { key: draft.attemptKey, problemId: draft.problemId, code: draft.code, language: draft.language }
+        }
       },
       saveDraft ({problemID, contestID}) {
         if (!this.problem.id || String(this.problem._id) !== String(problemID) || this.contestID !== contestID) return
         try {
-          storage.set(buildProblemCodeKey(problemID, contestID), {
+          storage.set(buildProblemCodeKey(problemID, contestID, this.studentId), {
+            studentId: this.studentId,
+            problemId: this.problem.id,
+            attemptKey: this.canRetryPractice ? this.pendingPractice.key : undefined,
             code: this.code,
             language: this.language,
             theme: this.theme
@@ -494,8 +511,12 @@
         }
         const submitFunc = (data, detailsVisible) => {
           if (epoch !== this.submissionEpoch) return
+          if (!data.contest_id && this.studentId && !this.canRetryPractice) {
+            this.pendingPractice = { key: requestKey(), problemId: data.problem_id, code: data.code, language: data.language }
+            this.saveDraft(this.$route.params)
+          }
           this.statusVisible = detailsVisible
-          api.submitCode(data).then(res => {
+          api.submitCode(data, this.canRetryPractice ? this.pendingPractice.key : undefined).then(res => {
             if (epoch !== this.submissionEpoch) return
             this.submissionId = res?.data?.data?.submission_id || ''
             this.statusVisible = true
@@ -512,6 +533,10 @@
               this.statusVisible = false
               this.$error(this.$i18n.t('m.Submission_unconfirmed'))
               return
+            }
+            if (this.pendingPractice) {
+              this.pendingPractice = null
+              this.saveDraft(this.$route.params)
             }
             this.result = {result: 6}
             this.submitted = true
@@ -576,6 +601,11 @@
       studentId () {
         return this.$store.getters.user?.id
       },
+      canRetryPractice () {
+        const attempt = this.pendingPractice
+        return !this.contestID && !!attempt && attempt.problemId === this.problem.id &&
+          attempt.language === this.language && attempt.code === this.code
+      },
       editorKey () {
         return JSON.stringify([this.studentId, this.contestID, this.problemID])
       },
@@ -611,7 +641,9 @@
     watch: {
       studentId (current, previous) {
         this.stopSubmissionWatch()
+        this.pendingPractice = null
         if (previous) this.code = ''
+        if (current && !this.code && this.$route.params.problemID) this.loadDraft(this.$route.params)
         this.submissionExists = false
         if (this.$route.params.problemID) this.init()
       },

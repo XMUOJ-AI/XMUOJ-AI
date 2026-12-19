@@ -119,11 +119,9 @@ export const STORAGE_KEY = {
   languages: 'languages_v2'
 }
 
-export function buildProblemCodeKey (problemID, contestID = null) {
-  if (contestID) {
-    return `${STORAGE_KEY.PROBLEM_CODE}_${contestID}_${problemID}`
-  }
-  return `${STORAGE_KEY.PROBLEM_CODE}_NaN_${problemID}`
+export function buildProblemCodeKey (problemID, contestID = null, studentId = null) {
+  const owner = studentId ? `user${studentId}_` : ''
+  return `${STORAGE_KEY.PROBLEM_CODE}_${owner}${contestID || 'NaN'}_${problemID}`
 }
 
 export const GOOGLE_ANALYTICS_ID = 'UA-111499601-1'

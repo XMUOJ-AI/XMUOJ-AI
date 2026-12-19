@@ -1,13 +1,10 @@
 import axios from 'axios'
+import { requestKey } from '@/utils/requestKey'
+
+export { requestKey }
 
 const client = axios.create({ baseURL: '/api', timeout: 15000, xsrfHeaderName: 'X-CSRFToken', xsrfCookieName: 'csrftoken' })
 export const runOptions = { language: 'zh-CN', detail_level: 'normal' }
-export function requestKey () {
-  // getRandomValues also works on installations served over plain HTTP.
-  const key = typeof crypto.randomUUID === 'function' ? crypto.randomUUID()
-    : Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('')
-  return 'web-' + key
-}
 export function apiError (error) {
   const body = error.response && error.response.data
   return Object.assign(error, { code: (body && body.error) || error.code, status: error.response ? error.response.status : error.status,

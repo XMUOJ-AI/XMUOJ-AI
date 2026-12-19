@@ -232,9 +232,10 @@ export default {
       }
     })
   },
-  submitCode (data) {
+  submitCode (data, requestKey) {
     return ajax('submission', 'post', {
       timeout: 30000,
+      headers: requestKey ? { 'Idempotency-Key': requestKey } : undefined,
       data
     })
   },
@@ -325,6 +326,7 @@ function ajax (url, method, options) {
       url,
       method,
       timeout: options?.timeout,
+      headers: options?.headers,
       params,
       data
     }).then(res => {

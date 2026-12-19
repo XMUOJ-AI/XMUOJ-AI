@@ -280,6 +280,8 @@ export const m = {
   Judge_received: '已儲存提交，等待評分時可以離開此頁。',
   Refresh_verdict: '重新整理評分',
   Submission_unconfirmed: '無法確認提交結果，請先查看提交記錄，以免重複提交。',
+  Retry_practice: '重試提交',
+  Practice_retry_note: '尚未收到回執。保留原始程式碼和語言重試，已提交的程式不會重複評測。修改後將視為新提交。',
   Pending: 'Pending',
   Partial_Accepted: 'Partial Accepted',
   Compile_Error: 'Compile Error',

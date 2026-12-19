@@ -26,12 +26,12 @@ const fixture = (id, samples) => ({
   io_mode: { io_mode: 'File IO', input: 'input.txt', output: 'output.txt' }, can_download_test_case: true
 })
 
-const mountProblem = (hiddenResults = false) => {
+const mountProblem = (hiddenResults = false, studentId = 23) => {
   pending.length = 0
   const route = ref({ name: 'problem-details', params: { problemID: '1001', contestID: hiddenResults ? '7' : undefined }, query: {} })
   const store = createStore({
     state: { contest: { contest: {} } },
-    getters: { problemSubmitDisabled: () => false, contestRuleType: () => hiddenResults ? 'OI' : 'ACM', OIContestRealTimePermission: () => !hiddenResults, contestStatus: () => '0', canViewContestRank: () => false, isAuthenticated: () => true },
+    getters: { user: () => ({ id: studentId }), problemSubmitDisabled: () => false, contestRuleType: () => hiddenResults ? 'OI' : 'ACM', OIContestRealTimePermission: () => !hiddenResults, contestStatus: () => '0', canViewContestRank: () => false, isAuthenticated: () => true },
     mutations: { visibility () {} }, actions: { changeDomTitle () {} }
   })
   const wrapper = mount(Problem, {
@@ -115,6 +115,53 @@ test('a missing receipt warns the student without repeating the submission or gu
   expect(api.submitCode).toHaveBeenCalledTimes(1)
 })
 
+test('manual retry after reopening an unconfirmed draft keeps its key until receipt', async () => {
+  const { vm, wrapper } = await ready()
+  api.submitCode.mockRejectedValueOnce(new Error('timeout'))
+  vm.submitCode()
+  await flushPromises()
+  const key = api.submitCode.mock.calls[0][1]
+  expect(key).toMatch(/^web-/)
+  expect(wrapper.get('.pending-receipt').text()).toContain('m.Practice_retry_note')
+  wrapper.unmount()
+  const other = mountProblem(false, 24).wrapper
+  pending.shift()(reply(fixture(1, [])))
+  await flushPromises()
+  expect(other.vm.code).toBe('')
+  expect(other.vm.canRetryPractice).toBe(false)
+  await other.setData({ code: 'different student' })
+  other.vm.saveDraft({ problemID: '1001' })
+  other.unmount()
+  active = mountProblem().wrapper
+  pending.shift()(reply(fixture(1, [])))
+  await flushPromises()
+  expect(active.vm.code).toBe('print(3)')
+  expect(active.vm.canRetryPractice).toBe(true)
+  expect(api.submitCode).toHaveBeenCalledTimes(1)
+  active.vm.submitCode()
+  await flushPromises()
+  expect(api.submitCode.mock.calls[1][1]).toBe(key)
+  expect(active.vm.canRetryPractice).toBe(false)
+  api.getSubmission.mockResolvedValueOnce(result(-1))
+  await vi.advanceTimersByTimeAsync(2000)
+  active.vm.submitCode()
+  expect(api.submitCode.mock.calls[2][1]).not.toBe(key)
+})
+
+test('changing the code or language after a lost POST starts a new attempt', async () => {
+  const { vm, wrapper } = await ready()
+  api.submitCode.mockRejectedValue(new Error('offline'))
+  for (const edit of [{}, { code: 'print(4)' }, { language: 'Python3' }]) {
+    await wrapper.setData(edit)
+    expect(vm.canRetryPractice).toBe(false)
+    vm.submitCode()
+    await flushPromises()
+    expect(vm.canRetryPractice).toBe(true)
+  }
+  expect(new Set(api.submitCode.mock.calls.map(call => call[1])).size).toBe(3)
+  expect(api.getSubmission).not.toHaveBeenCalled()
+})
+
 test('a lost status response offers a read-only retry and terminal verdicts do not depend on statistics', async () => {
   const { vm, wrapper } = await ready()
   api.getSubmission.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(result(0))
@@ -174,7 +221,7 @@ test('switching questions cannot submit the previous problem and restores the co
   await flushPromises()
   expect(vm.code).toBe('print(3)')
   vm.submitCode()
-  expect(api.submitCode).toHaveBeenCalledWith(expect.objectContaining({ code: 'print(3)', problem_id: 1 }))
+  expect(api.submitCode).toHaveBeenCalledWith(expect.objectContaining({ code: 'print(3)', problem_id: 1 }), expect.stringMatching(/^web-/))
 })
 
 test('an old problem cannot update or restart polling after a route change', async () => {
@@ -216,5 +263,6 @@ test('a late submit receipt after unmount and a hidden OI result never start a s
   await flushPromises()
   await vi.advanceTimersByTimeAsync(6000)
   expect(hidden.vm.submissionExists).toBe(true)
+  expect(api.submitCode.mock.calls[0][1]).toBeUndefined()
   expect(api.getSubmission).not.toHaveBeenCalled()
 })

@@ -284,6 +284,8 @@ export const m = {
   Judge_received: '提交已保存，等待判题时可以离开本页。',
   Refresh_verdict: '刷新判定',
   Submission_unconfirmed: '未能确认提交结果，请先查看提交记录，避免重复提交。',
+  Retry_practice: '重试提交',
+  Practice_retry_note: '尚未收到回执。保留原代码和语言重试，已提交的程序不会重复判题。修改后将作为新提交。',
   Pending: '等待评分',
   Partial_Accepted: '部分正确',
   Compile_Error: '编译失败',
