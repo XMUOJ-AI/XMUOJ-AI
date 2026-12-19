@@ -49,7 +49,7 @@ describe('deployment and mock build contracts', () => {
       let onRequest
       proxy.configure({ on (event, callback) { expect(event).toBe('proxyReq'); onRequest = callback } })
       const setHeader = vi.fn()
-      onRequest({ setHeader })
+      onRequest({ setHeader }, { headers: { host: 'localhost:8080' }, socket: {} })
       expect(setHeader).toHaveBeenCalledWith('Referer', target)
     }
     const mock = createConfig({ command: 'serve', mode: 'mock' })
@@ -116,7 +116,7 @@ describe('deployment and mock build contracts', () => {
   }, 20000)
   test('real Vite proxy forwards backend paths, session cookie and TARGET Referer', async () => {
     const backend = express()
-    backend.use((req, res) => res.json({ path: req.url, referer: req.headers.referer, cookie: req.headers.cookie }))
+    backend.use((req, res) => res.json({ path: req.url, referer: req.headers.referer, cookie: req.headers.cookie, origin: req.headers.origin }))
     const upstream = backend.listen(0, '127.0.0.1')
     servers.push(upstream)
     await new Promise((resolve, reject) => { upstream.once('listening', resolve); upstream.once('error', reject) })
@@ -126,6 +126,11 @@ describe('deployment and mock build contracts', () => {
     const server = await createServer({ ...config, configFile: false, cacheDir: config.root + '/node_modules/.vite-contract-tests', mode: 'development', server: { ...config.server, port: 0, strictPort: false }, optimizeDeps: { noDiscovery: true, include: [] } })
     viteServers.push(server)
     await server.listen()
+    const local = 'http://127.0.0.1:' + server.httpServer.address().port
+    for (const origin of [local, 'https://unrelated.example', 'null']) {
+      const response = await fetch(local + '/api/recommendation/refresh', { method: 'POST', headers: { Origin: origin } })
+      expect((await response.json()).origin).toBe(origin === local ? target : origin)
+    }
     for (const path of ['/api/probe?fixture=1', '/public/mock-file.txt']) {
       const response = await fetch(`http://127.0.0.1:${server.httpServer.address().port}${path}`, { headers: { Cookie: 'sessionid=mock-fixture' } })
       expect(response.status).toBe(200)
@@ -133,7 +138,14 @@ describe('deployment and mock build contracts', () => {
     }
   }, 20000)
   test('dependency tree contains only Vue 3 and no migration compatibility runtime', () => {
-    const tree = JSON.parse(execFileSync('npm', ['ls', 'vue', '@vue/compat', 'vue-template-compiler', '--all', '--json'], { cwd: createConfig({ command: 'build', mode: 'production' }).root, encoding: 'utf8' }))
+    // npm test supplies the CLI script path on every platform, including Windows
+    // where the npm.cmd shim cannot be launched directly by execFileSync.
+    const npmCli = process.env.npm_execpath
+    const args = ['ls', 'vue', '@vue/compat', 'vue-template-compiler', '--all', '--json']
+    const tree = JSON.parse(execFileSync(npmCli ? process.execPath : 'npm', npmCli ? [npmCli, ...args] : args, {
+      cwd: createConfig({ command: 'build', mode: 'production' }).root,
+      encoding: 'utf8'
+    }))
     const versions = []
     function visit (dependencies) {
       for (const [name, node] of Object.entries(dependencies || {})) {
