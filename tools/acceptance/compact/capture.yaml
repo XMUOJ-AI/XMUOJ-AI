@@ -1,0 +1,11 @@
+# Disposable test stack only. No published port, no proxy or live provider.
+services:
+  backend:
+    environment:
+      AGENT_MODEL_SCOPE: capture
+      AGENT_MODEL_URL: http://127.0.0.1:18093/v1/chat/completions
+      AGENT_MODEL_NAME: capture
+      AGENT_MODEL_API_KEY: synthetic-fixture
+      AGENT_MODEL_MODE: json_schema
+      AGENT_DAILY_CALL_LIMIT: "${QA_CAPTURE_LIMIT:-5}"
+      AGENT_THINK_SECONDS: "180"
