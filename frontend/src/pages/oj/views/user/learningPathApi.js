@@ -5,6 +5,8 @@ export function validatePath (path) {
   const orders = new Set()
   for (const step of path.steps) {
     if (!step || !Number.isInteger(step.order) || step.order < 1 || orders.has(step.order) || typeof step.knowledge_code !== 'string' ||
+      (step.mastery_level !== undefined && !['unknown', 'weak', 'learning', 'mastered'].includes(step.mastery_level)) ||
+      (step.estimated_pass_rate != null && (!Number.isFinite(step.estimated_pass_rate) || step.estimated_pass_rate < 0 || step.estimated_pass_rate > 1)) ||
       (step.problem_id !== null && typeof step.problem_id !== 'string')) throw new Error('学习步骤数据不完整。')
     orders.add(step.order)
   }

@@ -1,5 +1,5 @@
 """Deterministic learning reads and path generation; no model can mutate ratings."""
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
@@ -11,11 +11,12 @@ from django.utils import timezone
 
 from account.models import AdminType
 from knowledge.models import KnowledgeDependency, KnowledgePoint
-from knowledge.services import knowledge_write
+from knowledge.services import knowledge_snapshot
 from utils.contract_api import ContractError, request_fingerprint, transaction_lock
-from .eligibility import completed, judgeable, recheck, visible_mappings
+from .eligibility import judgeable, recheck
+from .recommendation import MAX_STEPS, choose
 from .mastery import EMPTY, summaries
-from .models import (LearningPath, LearningPathStep, LearningRefreshRequest, ProblemKnowledgeRating,
+from .models import (LearningPath, LearningPathStep, LearningRefreshRequest,
                      StudentKnowledgeState, TeachingAccessEvent, TeachingClass)
 
 
@@ -119,7 +120,9 @@ def path_data(path):
         reason = step.reason_text
         if step.problem_id and not problem:
             reason = "已通过该练习。" if step.passed else "练习已不可用，可以先复习知识点或重新生成路径。"
-        steps.append({"order": step.step_order, "knowledge_code": step.knowledge_point.code,
+        snapshot = path.input_snapshot.get("steps", {}).get(str(step.step_order), {})
+        steps.append({"order": step.step_order, "mastery_level": snapshot.get("mastery_level", "unknown"),
+                      "estimated_pass_rate": snapshot.get("estimated_pass_rate") if problem else None, "knowledge_code": step.knowledge_point.code,
                       "knowledge_name": step.knowledge_point.name, "problem_id": problem._id if problem else None,
                       "title": problem.title if problem else None, "problem_rating": float(step.problem_rating) if problem and step.problem_rating is not None else None,
                       "reason_code": step.reason_code, "reason_text": reason, "status": step.status})
@@ -140,7 +143,8 @@ def current_path(user_id):
 
 def refresh_path(user_id, target_code=None, key=None):
     # Take the graph lock before the user lock, in the same order as knowledge writes.
-    with knowledge_write():
+    with knowledge_snapshot():
+        transaction_lock("learning_rating", user_id)
         transaction_lock("learning_path", user_id)
         fingerprint = request_fingerprint({"target_knowledge_code": target_code})
         if key:
@@ -161,66 +165,22 @@ def refresh_path(user_id, target_code=None, key=None):
         last = LearningPath.objects.filter(user_id=user_id).order_by("-generated_time").first()
         if last and (timezone.now() - last.generated_time).total_seconds() < getattr(settings, "LEARNING_REFRESH_INTERVAL", 10):
             fail("RATE_LIMITED", "刷新过于频繁，请稍后重试", 429, retryable=True)
-        states = {x.knowledge_point_id: x for x in StudentKnowledgeState.objects.filter(user_id=user_id)}
-        evidence = summaries([user_id])
-        prerequisites = defaultdict(list)
-        edges = KnowledgeDependency.objects.filter(relation_type="required", prerequisite_id__in=points, dependent_id__in=points)
-        for pre, dep in edges.order_by("prerequisite__code").values_list("prerequisite_id", "dependent_id"):
-            prerequisites[dep].append(pre)
-        if target:
-            roots = [target.pk]
-        else:
-            roots = sorted(points, key=lambda pk: (states[pk].rating if pk in states else Decimal("1200"), points[pk].level, points[pk].code))
-        visited, visiting, ordered = set(), set(), []
-
-        for root in roots:
-            stack = [(root, False)]
-            while stack:
-                pk, expanded = stack.pop()
-                if pk in visited:
-                    continue
-                if expanded:
-                    visiting.remove(pk)
-                    visited.add(pk)
-                    if pk == (target.pk if target else None) or evidence.get((user_id, pk), EMPTY).level != "mastered":
-                        ordered.append(pk)
-                else:
-                    if pk in visiting:
-                        fail("DEPENDENCY_NOT_READY", "知识依赖尚未就绪", 503, retryable=True)
-                    visiting.add(pk)
-                    stack.append((pk, True))
-                    stack.extend((pre, False) for pre in reversed(prerequisites[pk]))
-        accepted = completed(user_id).values("problem_id")
-        mappings = (visible_mappings().filter(knowledge_point_id__in=ordered[:5])
-                    .exclude(problem_id__in=accepted).select_related("problem"))
-        problem_ratings = {(x.problem_id, x.knowledge_point_id): x.rating for x in ProblemKnowledgeRating.objects.filter(knowledge_point_id__in=ordered)}
-        candidates = defaultdict(list)
-        for mapping in mappings:
-            problem = mapping.problem
-            rating = problem_ratings.get((problem.pk, mapping.knowledge_point_id), Decimal({"Low": "1000", "Mid": "1200", "High": "1500"}.get(problem.difficulty, "1200")))
-            state = states.get(mapping.knowledge_point_id)
-            student_rating = state.rating if state else Decimal("1200")
-            # Avoid overwhelming the learner: choose the nearest problem at or below +200.
-            if rating <= student_rating + 200:
-                candidates[mapping.knowledge_point_id].append((abs(rating - student_rating), problem._id, problem, rating))
+        selected = list(choose(user_id, points, target))
+        snapshot = {"ratings": {}, "steps": {}}
+        steps = []
+        for order, (point, rating, level, candidate, code, text) in enumerate(selected, 1):
+            snapshot["ratings"][point.code] = str(rating)
+            snapshot["steps"][str(order)] = {"mastery_level": level,
+                                             "estimated_pass_rate": round(candidate.probability, 4) if candidate else None}
+            steps.append(LearningPathStep(step_order=order, knowledge_point=point, reason_code=code, reason_text=text,
+                                          problem=candidate.problem if candidate else None, problem_rating=candidate.rating if candidate else None))
         LearningPath.objects.filter(user_id=user_id, status="active").update(status="superseded")
         path = LearningPath.objects.create(user_id=user_id, target_knowledge=target, expires_time=timezone.now()+timedelta(days=7),
-                                           input_snapshot={"ratings": {points[pk].code: str(x.rating) for pk, x in states.items() if pk in points}},
-                                           reason_summary={"target": target_code, "prerequisites_first": True, "max_steps": 5})
-        used = set()
-        for pk in ordered[:5]:
-            options = sorted(candidates[pk], key=lambda x: (x[0], x[1]))
-            chosen = next((x for x in options if x[2].pk not in used and judgeable(x[2])), None)
-            if chosen:
-                used.add(chosen[2].pk)
-            prerequisite = target and pk != target.pk
-            reason = "先复习目标所需的前置知识" if prerequisite else "巩固当前知识点"
-            if not chosen:
-                reason += "，暂无合适的可判题练习"
-            LearningPathStep.objects.create(learning_path=path, step_order=path.steps.count()+1, knowledge_point=points[pk],
-                                            problem=chosen[2] if chosen else None, problem_rating=chosen[3] if chosen else None,
-                                            reason_code="prerequisite_review" if prerequisite else "target_practice" if target else "weakness_practice",
-                                            reason_text=reason)
+                                           algorithm_version="path-v2", input_snapshot=snapshot,
+                                           reason_summary={"target": target_code, "prerequisites_first": True, "max_steps": MAX_STEPS})
+        for step in steps:
+            step.learning_path = path
+        LearningPathStep.objects.bulk_create(steps)
         result = path_data(path)
         if key:
             LearningRefreshRequest.objects.create(user_id=user_id, key=key, fingerprint=fingerprint, response=result)

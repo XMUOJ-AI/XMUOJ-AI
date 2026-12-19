@@ -8,13 +8,17 @@
     <p v-if="empty && !target">尚未生成活动学习路径，可以点击“生成学习路径”。</p>
     <template v-if="path && !outdated">
       <p v-if="path.target">学习目标：{{ path.target.name }}</p>
-      <p class="notice">推荐由练习记录和知识依赖生成；点击“更新进度”可重新读取服务端判题进度。</p>
+      <p class="notice">优先安排必要的前置知识。预计通过率根据生成路径时的练习记录和题目难度估算，仅供选题参考。</p>
       <p v-if="!path.steps.length">当前没有可推荐的学习步骤。</p>
       <article v-for="step in path.steps" :key="step.order" :class="{ selected: String(step.order) === String($route.query.step) }">
         <h3>{{ step.order }}. {{ step.knowledge_name }} <small>{{ statusLabel(step.status) }}</small></h3>
+        <div class="detail">
+          <span v-if="step.mastery_level">{{ masteryLabel(step.mastery_level) }}</span>
+          <span v-if="step.problem_id && Number.isFinite(step.estimated_pass_rate)">预计通过率约 {{ Math.round(100 * step.estimated_pass_rate) }}%</span>
+        </div>
         <p>{{ step.reason_text }}</p>
         <router-link v-if="step.problem_id" :to="problemLink(step)">{{ step.problem_id }} · {{ step.title }} → {{ step.status === 'completed' ? '再次练习' : '开始练习' }}</router-link>
-        <p v-else class="notice">当前步骤暂无可访问的练习题。</p>
+        <router-link v-else-if="step.status !== 'completed'" :to="{ name: 'knowledge-detail', params: { code: step.knowledge_code } }">复习{{ step.knowledge_name }} →</router-link>
       </article>
       <AgentRun v-if="path.steps.length" :key="path.path_id" :request="{ service_type: 'learning_path_explanation', path_id: path.path_id }" label="解释这条路径的推荐依据" />
     </template>
@@ -46,6 +50,7 @@
     } } },
     beforeUnmount () { this.alive = false; this.sequence++ },
     methods: {
+      masteryLabel (level) { return { unknown: '待观察', weak: '优先复习', learning: '练习中', mastered: '初步掌握' }[level] },
       statusLabel (value) { return value === 'in_progress' ? '进行中' : prototypeStatusLabel(value) },
       current (sequence, identity) { return this.alive && sequence === this.sequence && identity === this.identity },
       async load () {
@@ -82,4 +87,7 @@
     }
   }
 </script>
-<style scoped>.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }.heading h2 { margin-right: auto; }.live-path p { line-height: 1.8; margin: 12px 0; }article { padding: 16px; margin-top: 12px; border: 1px solid #e8eaec; border-radius: 5px; }article.selected { border-color: #2d8cf0; }.notice, small { color: #657180; }small { font-size: 12px; font-weight: normal; }</style>
+<style scoped>
+.detail { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: #425975; }
+.detail span { padding: 3px 7px; background: #edf4ff; border-radius: 5px; }
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }.heading h2 { margin-right: auto; }.live-path p { line-height: 1.8; margin: 12px 0; }article { padding: 16px; margin-top: 12px; border: 1px solid #e8eaec; border-radius: 5px; }article.selected { border-color: #2d8cf0; }.notice, small { color: #657180; }small { font-size: 12px; font-weight: normal; }</style>

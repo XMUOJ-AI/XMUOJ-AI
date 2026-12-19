@@ -79,6 +79,25 @@ test('invalidated runs can be abandoned before explicitly creating a fresh run',
   vm.reset(); expect(vm.attempt).toEqual({}); transport.mockResolvedValueOnce(reply(run('succeeded', { run_id: 'run-2' })))
   await vm.generate(); expect(transport.mock.calls[1][0].method).toBe('post'); expect(transport.mock.calls[1][0].headers['Idempotency-Key']).not.toBe('old-key')
 })
+test('path shows the probability only for exercises and offers a knowledge link when no exercise fits', async () => {
+  const ctx = context()
+  const practice = { ...path.steps[0], estimated_pass_rate: 0.651, mastery_level: 'unknown' }
+  const replacement = { ...practice, order: 2, knowledge_code: 'queue', knowledge_name: '队列', problem_id: null, title: null, estimated_pass_rate: null }
+  transport.mockResolvedValueOnce(reply({ ...path, steps: [practice, replacement] }))
+  const wrapper = mount(LivePath, { global: { mocks: { $store: ctx.store, $route: ctx.route }, stubs: {
+    RouterLink: { name: 'RouterLink', props: ['to'], template: '<a><slot /></a>' }, Button: true, AgentRun: true, Alert: true
+  } } })
+  await flushPromises()
+  const steps = wrapper.findAll('article')
+  expect(steps[0].text()).toContain('预计通过率约 65%')
+  expect(steps[0].text()).toContain('待观察')
+  expect(steps[1].text()).not.toContain('预计通过率')
+  expect(steps[1].text()).toContain('复习队列')
+  expect(wrapper.findAllComponents({ name: 'RouterLink' })[1].props('to')).toEqual({ name: 'knowledge-detail', params: { code: 'queue' } })
+  expect(transport).toHaveBeenCalledTimes(1)
+  expect(() => validatePath({ ...path, steps: [{ ...practice, estimated_pass_rate: 50 }] })).toThrow()
+  wrapper.unmount()
+})
 test('path explains stale links and links to actual display problem IDs', async () => {
   transport.mockResolvedValue(reply(path)); const ctx = context(); ctx.route.query = { path: 'old-path', revision: '3' }
   const vm = logic(LivePath, {}, ctx); await flushPromises(); expect(vm.outdated).toBe(true)

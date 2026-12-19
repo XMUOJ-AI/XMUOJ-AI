@@ -914,6 +914,16 @@ components:
           multipleOf: 0.0001
           minimum: 0
           nullable: true
+        estimated_pass_rate:
+          description: 生成路径时基于 Elo 的选题估算。无可访问练习时为空。
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 1
+        mastery_level:
+          description: 生成时的近 30 天练习建议
+          type: string
+          enum: [unknown, weak, learning, mastered]
         reason_code:
           type: string
           minLength: 1

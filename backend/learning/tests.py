@@ -236,6 +236,50 @@ class LearningAPITests(LearningFixture, TestCase):
         data = services.refresh_path(self.student.pk, "bfs")
         self.assertIsNone(data["steps"][0]["problem_id"])
 
+    def test_elo_prefers_65_percent_then_falls_back_or_reviews(self):
+        def step():
+            return services.refresh_path(self.student.pk, "bfs")["steps"][0]
+
+        mid = ProblemKnowledgeRating.objects.create(problem=self.problem, knowledge_point=self.point, rating=1200)
+        for number, rating in enumerate((1092, 800, 1240, 1800)):
+            alternative = self.primary_problem(number)
+            alternative.test_case_score = self.problem.test_case_score
+            alternative.save()
+            ProblemKnowledgeRating.objects.create(problem=alternative, knowledge_point=self.point, rating=rating)
+        chosen = step()
+        self.assertEqual(chosen["problem_id"], "MASTER0")
+        self.assertAlmostEqual(chosen["estimated_pass_rate"], .65, delta=.002)
+        self.assertEqual(chosen["mastery_level"], "unknown")
+        self.submit(0, ProblemKnowledge.objects.get(problem___id="MASTER0").problem)
+        self.assertEqual(step()["problem_id"], self.problem._id)
+        mid.rating = 1400
+        mid.save()
+        self.assertEqual(step()["problem_id"], "MASTER2")
+        self.submit(0, ProblemKnowledge.objects.get(problem___id="MASTER2").problem)
+        review = step()
+        self.assertIsNone(review["problem_id"])
+        self.assertIsNone(review["estimated_pass_rate"])
+
+    def test_auto_priority_uses_real_weakness_and_skips_mastered_prerequisite(self):
+        KnowledgeDependency.objects.create(prerequisite=self.pre, dependent=self.point, relation_type="required", weight=1, created_by=self.author)
+        spare = make_point("aaa", self.author)
+        ProblemKnowledge.objects.create(problem=self.problem, knowledge_point=spare, role="secondary", weight=1, reviewed_by=self.author)
+        cold = services.refresh_path(self.student.pk)
+        self.assertTrue(all(x["reason_code"] != "weakness_practice" for x in cold["steps"]))
+        ids = [step["problem_id"] for step in cold["steps"] if step["problem_id"]]
+        self.assertEqual(ids, [self.problem._id])
+        for n in range(3):
+            self.submit(-1, self.primary_problem(n))
+            problem = make_problem(self.author, f"PRE{n}")
+            ProblemKnowledge.objects.create(problem=problem, knowledge_point=self.pre, role="primary", weight=1, reviewed_by=self.author)
+            self.submit(0, problem)
+        ratings.replay_user(self.student.pk)
+        steps = services.refresh_path(self.student.pk)["steps"]
+        self.assertEqual(steps[0]["knowledge_code"], self.point.code)
+        self.assertEqual(steps[0]["reason_code"], "weakness_practice")
+        self.assertNotIn(self.pre.code, [step["knowledge_code"] for step in steps])
+        self.assertEqual(services.refresh_path(self.student.pk, "queue")["steps"][0]["mastery_level"], "mastered")
+
     def test_disk_mapping_and_accepted_rechecked_on_path_reads_and_key_replay(self):
         def check(key, expected):
             for data in (services.current_path(self.student.pk), services.refresh_path(self.student.pk, "bfs", key)):
