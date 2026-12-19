@@ -90,7 +90,7 @@ def candidates(user, code, accepted):
     rating = float(state.rating) if state else 1200
     result = {}
     for row in ProblemKnowledge.objects.filter(knowledge_point__code=code, knowledge_point__status="active", review_status="approved",
-                                                problem__visible=True, problem__contest__isnull=True).select_related("problem"):
+                                               problem__visible=True, problem__contest__isnull=True).select_related("problem"):
         problem = row.problem
         if problem.pk in accepted or "Python3" not in problem.languages:
             continue

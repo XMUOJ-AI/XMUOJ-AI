@@ -1,0 +1,259 @@
+"""Real authenticated HTTPS sessions on the compact, isolated Compose acceptance instance."""
+import argparse
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+import json
+import math
+import sys
+from threading import Barrier
+import time
+
+from common import api, student, wait
+from submissions import PROGRAMS, wrong
+from django.db import connections
+from django.db.models import Count, Sum
+from agent_service.models import AgentRun, ProviderAttempt
+from agent_service.policy import available
+from conf.models import JudgeServer
+from problem.models import Problem
+from submission.models import Submission
+from judge.models import JudgeDispatch
+from learning.models import LearningSubmissionEvent, RatingHistory, StudentKnowledgeState
+from markers import intervals, markers
+
+QUERY = {"knowledge_code": "graph_lab", "query": "每坐一次公交花费相同，怎样让换乘次数最少？"}
+TARGET = {"target_knowledge_code": "demo_bfs"}
+
+
+def distribution(ms):
+    if not ms:
+        return {"n": 0}
+    data = sorted(ms)
+    return dict(n=len(data), **{name: round(data[math.ceil(q*len(data))-1], 2)
+                                for name, q in (("p50", .50), ("p95", .95), ("p99", .99), ("max", 1))})
+
+
+def info(message):
+    print(message, file=sys.stderr, flush=True)
+
+
+def prepare(i):
+    try:
+        user, client = student("qa_load")
+        return Participant(i, user.pk, client)
+    finally:
+        connections.close_all()
+
+
+class Participant:
+    def __init__(self, index, uid, client):
+        self.index, self.uid, self.client = index, uid, client
+        self.timings = defaultdict(list)
+        self.errors = Counter()
+        self.calls = Counter()
+        self.sent = {}
+        self.last = None
+
+    def measure(self, label, endpoint, body=None, **params):
+        start = time.perf_counter()
+        self.calls[label] += 1
+        try:
+            data = api(self.client, endpoint, body, **params)
+            if label == "problem":
+                assert data["_id"] == params["problem_id"]
+            elif label == "refresh":
+                assert data["steps"][-1]["knowledge_code"] == TARGET["target_knowledge_code"]
+            elif label == "review":
+                assert data["user_id"] == self.uid and not data["model_available"]
+            elif label == "profile":
+                assert data["student_id"] == self.uid
+            elif label == "readings":
+                assert data["method"] == "semantic" and len(data["articles"]) > 0
+                assert all(item["title"] != "权限哨兵" for item in data["articles"])
+            elif label == "submit":
+                assert data["submission_id"] not in self.sent
+            self.timings[label].append((time.perf_counter()-start)*1000)
+            return data
+        except Exception as exc:
+            # Never copy response bodies, credentials or input strings into the shared report.
+            self.errors[(label, type(exc).__name__)] += 1
+            return None
+
+    def submit(self, choices, cycle):
+        code, problem_id = choices[(self.index+cycle) % len(choices)]
+        correct = (self.index+cycle) % 3 != 0
+        data = self.measure("submit", "submission", {"language": "Python3", "problem_id": problem_id,
+                                                     "code": PROGRAMS[code] if correct else wrong(code)})
+        if data:
+            self.last = data["submission_id"]
+            self.sent[self.last] = (self.uid, problem_id, 0 if correct else -1)
+
+    def practice(self, seconds, start, choices, with_judge):
+        slot = 0
+        while slot * 5 + self.index / 6 < seconds:
+            expected = start + 5*slot + self.index / 6
+            time.sleep(max(0, expected-time.monotonic()))
+            # One refresh/session/minute, one submission/session/150 s. Spread arrivals over 30 slots.
+            if with_judge and (slot + self.index) % 30 == 0:
+                self.submit(choices, (slot+self.index)//30)
+            elif slot % 12 == 0:
+                self.measure("refresh", "recommendation/refresh", TARGET)
+            elif slot % 12 == 4:
+                self.measure("readings", "learning/readings", QUERY)
+            elif slot % 6 == 1 and self.last:
+                self.measure("verdict", "submission", id=self.last)
+            elif slot % 6 == 3:
+                self.measure("profile", "learning/profile")
+            elif slot % 3 == 2:
+                self.measure("review", "learning/review")
+            else:
+                self.measure("problem", "problem", problem_id="XMUOJ-"+choices[(self.index+slot) % len(choices)][0])
+            slot += 1
+
+
+def exercise_burst(p, barrier, choices):
+    for label, endpoint, body, query in (
+            ("problem", "problem", None, {"problem_id": "XMUOJ-GRID"}),
+            ("refresh", "recommendation/refresh", TARGET, {}),
+            ("review", "learning/review", None, {})):
+        barrier.wait(timeout=45)
+        p.measure(label, endpoint, body, **query)
+    barrier.wait(timeout=45)
+    p.submit(choices, 0)
+
+
+def audit(people):
+    sent = {sid: values for person in people for sid, values in person.sent.items()}
+    ids = list(sent)
+    assert len(ids) == sum(len(p.sent) for p in people) > 0
+    users = [p.uid for p in people]
+    assert Submission.objects.filter(user_id__in=users).count() == len(sent)
+    events = LearningSubmissionEvent.objects.filter(submission_id__in=ids)
+    dispatch = JudgeDispatch.objects.filter(submission_id__in=ids)
+    wait(lambda: events.filter(status="processed", revision=1, processed_revision=1).count() == len(ids), "profile drain", seconds=150)
+    assert dispatch.filter(status="done").count() == len(ids)
+    actual = {s.pk: (s.user_id, s.problem_id, s.result) for s in Submission.objects.filter(pk__in=ids).only("user_id", "problem_id", "result")}
+    assert actual == sent
+    history = RatingHistory.objects.filter(submission_id__in=ids)
+    assert history.count() == len(ids) == history.values("submission_id").distinct().count()
+    assert all(sent[key] == (uid, problem, verdict) for key, uid, problem, verdict in
+               history.values_list("submission_id", "user_id", "problem_id", "result"))
+    expected = Counter(uid for uid, _, _ in sent.values())
+    passed = Counter(uid for uid, _, result in sent.values() if result == 0)
+    for row in StudentKnowledgeState.objects.filter(user_id__in=users).values("user_id").annotate(n=Sum("attempt_count"), ac=Sum("accepted_count")):
+        assert (row["n"], row["ac"]) == (expected.pop(row["user_id"]), passed[row["user_id"]])
+    assert not expected
+    for problem in Problem.objects.filter(pk__in={p for _, p, _ in actual.values()}):
+        statuses = dict(Submission.objects.filter(problem=problem).order_by().values_list("result").annotate(n=Count("pk")))
+        assert problem.accepted_number == statuses.get(0, 0) and problem.submission_number == sum(statuses.values())
+    latency = intervals(ids)
+    # Per-test sandbox real_time is in ms. The sum need not equal the network request duration.
+    latency["sandbox_cases_sum"] = [sum(case["real_time"] for case in details["data"])
+                                    for details in Submission.objects.filter(pk__in=ids).values_list("info", flat=True)]
+    wait(lambda: JudgeServer.objects.get().task_number == 0, "judge slots")
+    return {"judged": len(actual), "accepted": sum(passed.values()), "lost": 0, "duplicate_grades": 0,
+            "verdict_errors": 0, "unprocessed": 0, "judge_ms": {k: distribution(v) for k, v in latency.items()}}
+
+
+def queue_depth():
+    counts = dict(JudgeDispatch.objects.filter(status__in=("running", "queued")).values_list("status").annotate(n=Count("pk")))
+    return {"queued": counts.get("queued", 0), "running": counts.get("running", 0),
+            "learning_waiting": LearningSubmissionEvent.objects.exclude(status="processed").count()}
+
+
+def read_batch(person):
+    for _ in range(15):
+        person.measure("readings", "learning/readings", QUERY)
+
+
+def workload(people, choices, mode, seconds):
+    with ThreadPoolExecutor(max_workers=len(people)) as pool:
+        start = time.monotonic() + .10
+        if mode == "readings":
+            list(pool.map(read_batch, people))
+            return {"active_seconds": round(time.monotonic()-start+.10, 2)}
+        if mode == "burst":
+            barrier = Barrier(len(people))
+            start = time.monotonic()
+            futures = [pool.submit(exercise_burst, p, barrier, choices) for p in people]
+        else:
+            futures = [pool.submit(p.practice, seconds, start, choices, mode == "mixed") for p in people]
+        peaks = Counter()
+        next_progress = 30
+        while True:
+            elapsed = time.monotonic() - start
+            if mode == "burst":
+                if all(f.done() for f in futures):
+                    break
+            elif elapsed >= seconds:
+                break
+            if mode in ("mixed", "burst"):
+                peaks |= Counter(queue_depth())
+            if elapsed >= next_progress:
+                info("active %d s, %d returned submission IDs, queue maxima %s" % (elapsed, sum(len(p.sent) for p in people), dict(peaks)))
+                next_progress += 30
+            time.sleep(.25 if mode == "burst" else 1)
+        for future in futures:
+            future.result()
+    active = time.monotonic()-start
+    if mode in ("mixed", "burst"):
+        for _ in range(600):
+            sample = queue_depth()
+            peaks |= Counter(sample)
+            if not any(sample.values()):
+                break
+            time.sleep(.25)
+    return {"active_seconds": round(active, 2), "drain_seconds": round(time.monotonic()-start-active, 2),
+            "queue_peaks": {key: peaks[key] for key in ("queued", "running", "learning_waiting")}}
+
+
+def report(people):
+    times, errors, calls = defaultdict(list), Counter(), Counter()
+    for p in people:
+        for category, entries in p.timings.items():
+            times[category].extend(entries)
+        errors.update(p.errors)
+        calls.update(p.calls)
+    times["ordinary_reads"] = [duration for name in ("problem", "profile", "review", "verdict") for duration in times[name]]
+    count = sum(calls.values())
+    return {"attempts": dict(calls), "requests": count, "failed": sum(errors.values()),
+            "failure_rate": round(sum(errors.values())/count, 6),
+            "errors": {"/".join(k): v for k, v in errors.items()},
+            "ms": {k: distribution(v) for k, v in times.items() if v}}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=("base", "mixed", "burst", "readings"))
+    parser.add_argument("--seconds", type=int, default=1800)
+    args = parser.parse_args()
+    assert 5 <= args.seconds <= 3600 and not available()
+    assert JudgeServer.objects.count() == int(args.mode != "base")
+    if args.mode != "base":
+        assert JudgeServer.objects.get().status == "normal"
+    before = (AgentRun.objects.count(), ProviderAttempt.objects.count())
+    choices = [(code, Problem.objects.get(_id="XMUOJ-"+code, visible=True).pk) for code in sorted(PROGRAMS)]
+    size = {"burst": 60, "readings": 4}.get(args.mode, 30)
+    setup = time.monotonic()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        people = list(pool.map(prepare, range(size)))
+    assert len({p.uid for p in people}) == size
+    setup = round(time.monotonic()-setup, 2)
+    info(f"{size} sessions ready in {setup}s")
+    result = {"mode": args.mode, "sessions": size, "setup_s": setup}
+    judge = args.mode in ("mixed", "burst")
+    with markers() if judge else nullcontext():
+        result.update(workload(people, choices, args.mode, args.seconds))
+        result.update(report(people))
+        if judge:
+            result.update(audit(people))
+    for p in people:
+        p.client.close()
+    assert (AgentRun.objects.count(), ProviderAttempt.objects.count()) == before
+    result["automatic_runs"], result["automatic_provider_attempts"] = 0, 0
+    print(json.dumps(result, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

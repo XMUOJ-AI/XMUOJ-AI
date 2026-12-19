@@ -1,0 +1,4 @@
+# Acceptance only. Keep compact Postgres settings, also retain commit times for phase-by-phase timings.
+services:
+  oj-postgres:
+    command: [postgres, -c, shared_buffers=128MB, -c, max_connections=64, -c, work_mem=4MB, -c, max_parallel_workers_per_gather=0, -c, track_commit_timestamp=on]
