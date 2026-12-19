@@ -1,5 +1,6 @@
 """One private CPU process, one request and one inference at a time. No document ingestion."""
 import json
+import signal
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from bge import Encoder, MODEL, VERSION
@@ -48,7 +49,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(400)
 
 
+def stop(signum, frame):
+    # As PID 1 a Python process cannot rely on the default termination action.
+    # Set a flag only. HTTPServer.shutdown() would deadlock in the serving thread.
+    global stopping
+    stopping = True
+
+
 if __name__ == "__main__":
+    stopping = False
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
     encoder = Encoder(".")
     encoder.encode("就绪", query=True)
-    Queries(("0.0.0.0", 8080), Handler).serve_forever()
+    with Queries(("0.0.0.0", 8080), Handler) as server:
+        server.timeout = .25
+        while not stopping:
+            server.handle_request()
