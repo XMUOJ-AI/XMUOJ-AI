@@ -2,6 +2,8 @@
 
 该配置用于一台专用 Linux 主机，依赖 Docker Compose、Python 3.12 和已构建的生产镜像。生产生成模型只使用外部 API，不需要生成权重。数据库、Redis、判题与编码服务均无宿主机端口。唯一默认入口是本机 `https://127.0.0.1:18443`。默认自签名证书只用于初验，面向学生前须由运维接入可信证书及学校域名。可将正式证书及私钥装入应用卷的 `/data/ssl/server.crt` 和 `server.key` 后重启应用。
 
+要先体验完整的学生流程，可在专用测试机上使用[隔离演示步骤](../../tools/acceptance/compact/README.md#先体验学生流程)。下文用于建立独立的常规环境，默认不会创建学生、题目或题解。
+
 ## 准备
 
 在仓库根目录执行。请将私有配置放在仓库外，文件权限为 0600。生成器只创建新文件。切勿将输出配置、Docker 检查详情或含凭据的展开配置发到群里。
@@ -29,6 +31,54 @@ oj_compose exec -T backend supervisorctl -c /app/deploy/supervisord.conf status
 ```
 
 初次启动需拉取镜像。db-init 正常退出为 0。它只在专用数据库创建受限角色，准备 pg_trgm 及可用的 vector 扩展，应用不持有数据库超级用户口令。已有库勿直接切换此配置，先在备份副本验证所有权和迁移。首次管理员账号和密码仅见私有配置，登录后修改管理员密码，清空 `OJ_ADMIN_PASSWORD` 并重新创建应用。其他口令须随数据卷保留。
+
+## 分阶段检查
+
+在仓库根目录和上面定义函数的终端中执行。检查只输出状态及汇总数量。它不提交代码，不调用生成 API，也不生成查询向量。用默认参数确认迁移、受限数据库角色、Redis、Web 与后台进程和禁用生成的配置。首次启动时管理员初始密码仍在环境中会提示警告。
+
+```sh
+oj_backend() { oj_compose exec -T -u 900:903 backend "$@"; }
+oj_check() { oj_backend python - "$@" < deploy/compact/check.py; }
+oj_check
+```
+
+准备题目后加 `--practice`。此项检查判题心跳、当前开放语言、测试点清单和文件大小、已审核映射。至少需要一题符合推荐条件。它不会运行参考程序，仍需在隔离实例中完成真实判题。大题库会逐题检查磁盘文件，请在低峰期执行。启用判题后请给心跳留出注册时间。
+
+开启语义检索后加 `--semantic`。此项要求至少一个可见且绑定有效资源的资料切片，检查数据库扩展、当前版本索引覆盖和内网编码服务的模型版本。完整索引无法证明检索相关性。生成已获授权并完成配置时再加 `--generation configured`。这个参数不发请求，无法验证供应商是否接受密钥。任一必选项失败时命令退出码为 1。
+
+```sh
+oj_check --practice --semantic
+oj_backend python manage.py audit_learning
+```
+
+## 发布课程内容
+
+以下步骤只用于已取得授权的课程副本。不要向学生分发导入包或测试仓库。上传 ZIP 可走管理端，也可以在服务器上操作。以下命令假定 `admin_name` 是已启用的管理员登录名，`author_id` 和 `reviewer_id` 是两位不同且已启用的超级管理员数字 ID。命令中没有口令。
+
+1. 按[知识点约定](../../docs/knowledge/implementation-notes-2026-10-07.md)在管理端建立课程知识点，分开提交和审核依赖。检查[首批题目](../../docs/reviews/phase2/problem-inventory.md)与现有题的编号、难度与语言是否冲突。将题包传入应用临时目录预检。预检会保存批次和报告，不会开放练习。
+
+```sh
+stage=$(oj_backend mktemp -d)
+oj_backend sh -c 'umask 077; cat > "$1/problems.zip"' sh "$stage" < docs/examples/starter-20.zip
+oj_backend python manage.py import_collected_problems "$stage/problems.zip" --dry-run --uploaded-by "$admin_name" --report "$stage/report.json"
+oj_backend cat "$stage/report.json"
+```
+
+2. 根据[导入契约](../../docs/problem-import-contract-v1.md)逐项处理报告。确认批次编号，本仓库首批题包的批次编号为 `xmuoj-starter-1.0.0`。使用同一文件和管理员，把 `--dry-run` 改为 `--commit`，用 `--batch-id` 指定已检查的批次，逐项传入 `--acknowledge-warning`。题目默认隐藏。审核语言、题面、测试点、主知识点、权重与初始分。由另一位管理员复核知识映射，并在隔离试用环境验证判题后开放。
+3. 根据[讲义说明](../../backend/rag/README.md)在仓库外准备 `reviewed_notes` 指向的 JSON 文件。根据[规则说明](../../backend/agent_service/README.md)准备 `reviewed_checks` 指向的文件。讲义中的 `demo_*` 需改为正式知识点编码。自查问题由题目展示编号匹配，按规则编码覆盖，导入前核对已有记录。
+
+```sh
+oj_backend sh -c 'umask 077; cat > "$1/notes.json"' sh "$stage" < "$reviewed_notes"
+oj_backend python manage.py import_readings "$stage/notes.json" --actor "$author_id"
+# 确认预览和教学内容已经通过审核后，再执行发布。
+oj_backend python manage.py import_readings "$stage/notes.json" --actor "$author_id" --commit
+oj_backend sh -c 'umask 077; cat > "$1/checks.json"' sh "$stage" < "$reviewed_checks"
+oj_backend python manage.py import_error_patterns "$stage/checks.json" --author "$author_id" --reviewer "$reviewer_id"
+oj_backend rm -- "$stage/report.json" "$stage/problems.zip" "$stage/notes.json" "$stage/checks.json"
+oj_backend rmdir -- "$stage"
+```
+
+4. 按[离线编码流程](../../backend/rag/README.md)导出变更、在受控开发机编码并加载向量。重跑相关自检。在试用站使用普通学生核对题面、错误判定、站内自查、修正通过、复盘、个性路径和下一题。测试前后都可运行 `audit_learning` 核对评分覆盖。
 
 ## 运行与边界
 
