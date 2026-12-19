@@ -167,6 +167,13 @@ def export(args):
             from retrieval.review import form
             html = form(*(git("show", target+":tools/retrieval/"+name) for name in ("review.html", "graph.json", "graph-labels.json")))
             (stage/"graph-review.html").write_text(html, encoding="utf-8")
+        base_path = "docs/reviews/phase2/load/"
+        if git("ls-tree", target, "--", base_path+"expanded/mixed.json"):
+            from acceptance.compact.timeline import page, SCENARIOS
+            template = git("show", target+":tools/acceptance/compact/timeline.html")
+            reports = {k: json.loads(git("show", target+":"+base_path+"expanded/"+k+".json")) for k in SCENARIOS}
+            comparison = json.loads(git("show", target+":"+base_path+"contended/base.json"))
+            (stage/"load-review.html").write_text(page(template, reports, comparison), encoding="utf-8")
         (stage/"compose.yaml").write_bytes(git("show", target+":deploy/compact/compose.yaml"))
         (stage/"init-env.py").write_bytes(git("show", target+":deploy/compact/init-env.py"))
         manifest = {"base": base, "target": target, "tree": tree, "commits": len(history.splitlines()), "files": count,
