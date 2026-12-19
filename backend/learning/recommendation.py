@@ -2,8 +2,10 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import islice
 
 from knowledge.models import KnowledgeDependency
+from problem.models import Problem
 from utils.contract_api import ContractError
 from .eligibility import completed, judgeable, visible_mappings
 from .mastery import EMPTY, summaries
@@ -16,7 +18,7 @@ PRIORITY = {"weak": 0, "learning": 1, "unknown": 2, "mastered": 3}
 
 @dataclass(frozen=True)
 class Candidate:
-    problem: object
+    problem: Problem
     rating: Decimal
     probability: float
     primary: bool
@@ -58,6 +60,49 @@ def dependency_order(points, roots, levels, target):
     return ordered[:MAX_STEPS], {pre for dep in ordered[:MAX_STEPS] for pre in dependencies[dep]}
 
 
+def assign(ordered, candidates):
+    """Avoid using the only exercise of a later step when a second choice covers both."""
+    checked = {}
+
+    def eligible(options):
+        for item in options:
+            key = item.problem.pk
+            if key not in checked:
+                checked[key] = judgeable(item.problem)
+            if checked[key]:
+                yield item
+
+    choices = {pk: sorted(candidates[pk], key=Candidate.rank) for pk in ordered}
+    first = {pk: item for pk in ordered if (item := next(eligible(choices[pk]), None))}
+    if len({item.problem.pk for item in first.values()}) == len(first):
+        return first
+
+    # At most N-1 other problems can already be used, so the best N viable choices suffice.
+    by_problem = defaultdict(list)
+    for position, pk in enumerate(ordered):
+        for item in islice(eligible(choices[pk]), len(ordered)):
+            by_problem[item.problem.pk].append((position, pk, item))
+
+    def cost(plan):
+        return (-sum(.50 <= item.probability <= .80 for item in plan.values()), -len(plan),
+                sum(not item.primary for item in plan.values()), tuple(pk not in plan for pk in ordered),
+                sum(abs(item.probability - .65) for item in plan.values()),
+                tuple(plan[pk].rank() for pk in ordered if pk in plan))
+
+    # Assign each problem at most once. One best plan per set of covered steps, at most 32 plans.
+    plans = {0: {}}
+    for alternatives in by_problem.values():
+        for mask, plan in list(plans.items()):
+            for position, pk, item in alternatives:
+                if pk in plan:
+                    continue
+                key = mask | (1 << position)
+                option = {**plan, pk: item}
+                if key not in plans or cost(option) < cost(plans[key]):
+                    plans[key] = option
+    return min(plans.values(), key=cost)
+
+
 def choose(user_id, points, target):
     ratings = dict(StudentKnowledgeState.objects.filter(user_id=user_id).values_list("knowledge_point_id", "rating"))
     evidence = summaries([user_id])
@@ -84,12 +129,9 @@ def choose(user_id, points, target):
         # For a sparse bank, admit a ten percentage point margin only after exhausting the target band.
         if .40 <= probability <= .90:
             candidates[pk].append(Candidate(problem, rating, probability, mapping.role == "primary"))
-    used = set()
+    plan = assign(ordered, candidates)
     for pk in ordered:
-        options = sorted(candidates[pk], key=Candidate.rank)
-        chosen = next((x for x in options if x.problem.pk not in used and judgeable(x.problem)), None)
-        if chosen:
-            used.add(chosen.problem.pk)
+        chosen = plan.get(pk)
         if target and pk == target.pk:
             code, text = "target_practice", "练习你选定的目标知识点。"
         elif target or pk in dependencies:

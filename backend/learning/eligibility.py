@@ -16,7 +16,8 @@ def completed(user_id):
 
 
 def visible_mappings():
-    return ProblemKnowledge.objects.filter(review_status="approved", knowledge_point__status="active",
+    # A prerequisite tag describes what a problem assumes, not the skill it exercises.
+    return ProblemKnowledge.objects.filter(review_status="approved", role__in=("primary", "secondary"), knowledge_point__status="active",
                                            problem__contest__isnull=True, problem__visible=True)
 
 

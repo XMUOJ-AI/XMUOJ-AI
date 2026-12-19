@@ -260,6 +260,24 @@ class LearningAPITests(LearningFixture, TestCase):
         self.assertIsNone(review["problem_id"])
         self.assertIsNone(review["estimated_pass_rate"])
 
+    def test_shared_best_exercise_leaves_a_viable_problem_for_both_steps(self):
+        KnowledgeDependency.objects.create(prerequisite=self.pre, dependent=self.point, relation_type="required", weight=1, created_by=self.author)
+        shared = ProblemKnowledge.objects.create(problem=self.problem, knowledge_point=self.pre, role="secondary", weight=1, reviewed_by=self.author)
+        ProblemKnowledgeRating.objects.create(problem=self.problem, knowledge_point=self.pre, rating=1092)
+        extra = make_problem(self.author, "OTHER")
+        extra.test_case_score = self.problem.test_case_score
+        extra.save()
+        ProblemKnowledge.objects.create(problem=extra, knowledge_point=self.pre, role="primary", weight=1, reviewed_by=self.author)
+        steps = services.refresh_path(self.student.pk, "bfs")["steps"]
+        self.assertEqual([x["problem_id"] for x in steps], ["OTHER", "LEARN1"])
+        extra.visible = False
+        extra.save()
+        steps = services.refresh_path(self.student.pk, "bfs")["steps"]
+        self.assertEqual([x["problem_id"] for x in steps], [None, "LEARN1"])
+        shared.role = "prerequisite"
+        shared.save()
+        self.assertIsNone(services.refresh_path(self.student.pk, "queue")["steps"][0]["problem_id"])
+
     def test_auto_priority_uses_real_weakness_and_skips_mastered_prerequisite(self):
         KnowledgeDependency.objects.create(prerequisite=self.pre, dependent=self.point, relation_type="required", weight=1, created_by=self.author)
         spare = make_point("aaa", self.author)
