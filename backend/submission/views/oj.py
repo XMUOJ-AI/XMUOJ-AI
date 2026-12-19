@@ -12,8 +12,9 @@ from problem.models import Problem, ProblemRuleType
 from utils.api import APIView, validate_serializer
 from utils.cache import cache
 from utils.captcha import Captcha
+from utils.contract_api import ContractError, idempotency_key, request_fingerprint, transaction_lock
 from utils.throttling import TokenBucket
-from ..models import Submission
+from ..models import PracticeReceipt, Submission
 from ..serializers import (CreateSubmissionSerializer, SubmissionModelSerializer,
                            ShareSubmissionSerializer)
 from ..serializers import SubmissionSafeModelSerializer, SubmissionListSerializer
@@ -62,7 +63,32 @@ class SubmissionAPI(APIView):
             contest = self.contest
             if not contest.problem_details_permission(request.user):
                 hide_id = True
+        elif "HTTP_IDEMPOTENCY_KEY" in request.META:
+            try:
+                key = idempotency_key(request, "INVALID_SUBMISSION_KEY")
+            except ContractError as exc:
+                return self.error(exc.message)
+            return self._practice(request, request_fingerprint([request.user.pk, key]))
+        return self._submit(request, hide_id)
 
+    @transaction.atomic
+    def _practice(self, request, digest):
+        # A timeout may occur after the POST commits. Serialize retries before consuming a
+        # second captcha or rate-limit token, and only replay a currently accessible receipt.
+        transaction_lock("practice-receipt", digest)
+        receipt = PracticeReceipt.objects.filter(pk=digest).first()
+        if receipt is None:
+            return self._submit(request, hide_id=False, digest=digest)
+        data = request.data
+        submission = Submission.objects.filter(pk=receipt.submission_id, user_id=request.user.pk,
+                                               problem_id=data["problem_id"], problem__visible=True,
+                                               contest_id=None, language=data["language"]).only("code").first()
+        if not submission or submission.code != data["code"]:
+            return self.error("This request does not match an available practice submission")
+        return self.success({"submission_id": submission.pk})
+
+    def _submit(self, request, hide_id, digest=None):
+        data = request.data
         if data.get("captcha"):
             if not Captcha(request).check(data["captcha"]):
                 return self.error("Invalid captcha")
@@ -84,6 +110,8 @@ class SubmissionAPI(APIView):
                                                    problem_id=problem.id,
                                                    ip=request.session["ip"],
                                                    contest_id=data.get("contest_id"))
+            if digest:
+                PracticeReceipt.objects.create(key_digest=digest, submission=submission)
             request_judge(submission)
         if hide_id:
             return self.success()

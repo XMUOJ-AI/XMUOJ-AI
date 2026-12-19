@@ -63,3 +63,13 @@ class Submission(models.Model):
 
     def __str__(self):
         return self.id
+
+
+class PracticeReceipt(models.Model):
+    """One acknowledged practice attempt. Keep keys out of submission detail and exports."""
+
+    key_digest = models.CharField(max_length=64, primary_key=True)
+    submission = models.OneToOneField(Submission, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        db_table = "practice_receipt"
