@@ -67,7 +67,7 @@ def measure(point, mode, workers):
         assert all(title in labels for title in titles), "unexpected or unauthorized result"
         if mode == "pgvector":
             assert result["retrieval_version"] == "pgvector-bge512-v1"
-        return kind, titles.index(expected)+1 if expected in titles else 0, elapsed
+        return kind, titles.index(expected)+1 if expected in titles else 0, elapsed, titles[:3]
 
     def worker(batch):
         try:
@@ -82,15 +82,15 @@ def measure(point, mode, workers):
         parts = list(pool.map(worker, batches))
     duration = time.perf_counter()-start
     results = [parts[i % workers][i // workers] for i in range(len(cases))]
-    timings = [ms for _, _, ms in results]
+    timings = [ms for _, _, ms, _ in results]
     record = {"backend": mode, "workers": workers, "n": len(results), "p50_ms": percentile(timings, .5),
               "p95_ms": percentile(timings, .95), "max_ms": round(max(timings), 2), "qps": round(len(results)/duration, 2)}
     for kind in ("keyword", "paraphrase", "all"):
-        ranks = [rank for label, rank, _ in results if kind in (label, "all")]
+        ranks = [rank for label, rank, _, _ in results if kind in (label, "all")]
         record[kind] = {"count": len(ranks), "top1": ranks.count(1), "top3": sum(1 <= rank <= 3 for rank in ranks)}
         if kind != "all":
             record[kind]["ranks_in_label_order"] = ranks
-    return record
+    return record, {case[1]: result[3] for case, result in zip(cases, results)}
 
 
 def evaluate():
@@ -101,16 +101,19 @@ def evaluate():
     guard.access_scope = "teacher"
     guard.save()
     results = []
+    top_three = {}
     for mode in ("postgres", "pgvector"):
         for workers in (1, 4):
-            results.append(measure(point, mode, workers))
+            record, returned = measure(point, mode, workers)
+            results.append(record)
+            assert top_three.setdefault(mode, returned) == returned, "unexpected difference between serial and parallel rankings"
     assert ProviderAttempt.objects.count() == before
     assert not search("撤权校验", point.pk)["hits"] or all(h["title"] in labels for h in search("撤权校验", point.pk)["hits"])
     vectors.purge()
     assert not RagVector.objects.filter(chunk__document=guard).exists()
     print(json.dumps({"corpus_sha256": sha256(data).hexdigest(), "labels_sha256": sha256(extra).hexdigest(),
                       "generated_calls": 0, "unauthorized_hits": 0, "documents": 12, "version": vectors.VERSION,
-                      "measurements": results}, indent=2))
+                      "measurements": results, "top_three": top_three}, indent=2, ensure_ascii=False))
 
 
 {"seed": seed, "evaluate": evaluate}[sys.argv[1]]()
