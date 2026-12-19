@@ -89,3 +89,4 @@ jobs:
         working-directory: frontend
       - run: docker build -f backend/Dockerfile -t xmuoj-phase1:ci .
       - run: tools/smoke_release.sh xmuoj-phase1:ci
+      - run: tools/acceptance/compact/vector-ci.sh xmuoj-phase1:ci
