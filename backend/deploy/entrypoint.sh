@@ -37,6 +37,12 @@ if [ -z "$MAX_WORKER_NUM" ]; then
     fi
 fi
 
+case "$OJ_RECOVERY_PROFILE" in
+    compact|separate) export OJ_RECOVERY_PROFILE ;;
+    "") export OJ_RECOVERY_PROFILE=separate ;;
+    *) echo "Unknown OJ_RECOVERY_PROFILE" >&2; exit 1 ;;
+esac
+
 cd $APP/dist
 if [ ! -z "$STATIC_CDN_HOST" ]; then
     find . -name "*.*" -type f -exec sed -i "s/__STATIC_CDN_HOST__/\/$STATIC_CDN_HOST/g" {} \;
@@ -59,6 +65,7 @@ do
 done
 
 python manage.py inituser --action=bootstrap
+unset DJANGO_SUPERUSER_PASSWORD
 python manage.py shell <<'PY'
 import os
 from options.options import SysOptions
