@@ -28,7 +28,7 @@ print(name)')
 execute() { full exec -T -u 900:903 backend "$@"; }
 stage() {
     execute mkdir -p /tmp/qa
-    for src in "$qa"/*.py tools/problem_batch/starter/submissions.py docs/examples/{starter-20.zip,graph-demo.zip,starter-readings.json}; do
+    for src in "$qa"/*.py tools/problem_batch/starter/submissions.py docs/examples/{starter-20.zip,graph-demo.zip,starter-readings.json,starter-errors.json}; do
         execute sh -c "cat > /tmp/qa/$(basename "$src")" < "$src"
     done
 }
@@ -54,7 +54,7 @@ case "$action" in
     status) full ps -a ;;
     stop) full stop --timeout 45 ;;
     seed|judge) stage; run starter "$action" ;;
-    compiled|recommendations) stage; run "$action" ;;
+    compiled|patterns|recommendations) stage; run "$action" ;;
     vectors) load_vectors ;;
     semantic)
         for file in graph.json graph-labels.json; do execute sh -c "cat > /tmp/$file" < "tools/retrieval/$file"; done
@@ -85,5 +85,5 @@ case "$action" in
         stage
         run functional recover
         ;;
-    *) echo 'Actions: up-base, seed, semantic, base, up, judge, compiled, recommendations, readings, burst, mixed, capture, recover, vectors, status, stop' >&2; exit 1 ;;
+    *) echo 'Actions: up-base, seed, semantic, base, up, judge, compiled, patterns, recommendations, readings, burst, mixed, capture, recover, vectors, status, stop' >&2; exit 1 ;;
 esac

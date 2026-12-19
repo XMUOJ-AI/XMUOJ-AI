@@ -270,5 +270,6 @@ def recover():
             "disabled_generation_http": 503, "rules": "succeeded", "new_provider_calls": 0}
 
 
-wait(lambda: JudgeServer.objects.count() == 1 and JudgeServer.objects.get().status == "normal", "judge heartbeat")
-print(json.dumps({"capture": capture, "recover": recover}[sys.argv[1]](), indent=2))
+if __name__ == "__main__":
+    wait(lambda: JudgeServer.objects.count() == 1 and JudgeServer.objects.get().status == "normal", "judge heartbeat")
+    print(json.dumps({"capture": capture, "recover": recover}[sys.argv[1]](), indent=2))
