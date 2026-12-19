@@ -223,8 +223,69 @@ MISTAKES = {
 }
 
 
+SUPPLEMENT = {
+    "COOL": """n = int(input())
+temps = list(map(int, input().split()))
+best = when = 0
+for i in range(1, n):
+    gap = temps[i-1]-temps[i]
+    if gap > best:
+        best = gap
+        when = i+1
+print(best, when)
+""",
+    "SEATS": """n, k = map(int, input().split())
+badges = list(map(int, input().split()))
+seats = [0] * n
+for i, badge in enumerate(badges):
+    seats[(i+k) % n] = badge
+print(*seats)
+""",
+    "SEAL": """text = input()
+stack = []
+match = {')':'(', ']':'['}
+for i, ch in enumerate(text, 1):
+    if ch not in match:
+        stack.append(ch)
+    elif not stack or stack[-1] != match[ch]:
+        print(i)
+        break
+    else:
+        stack.pop()
+else:
+    print(len(text)+1 if stack else 0)
+""",
+    "CALL": """from collections import deque
+n, k = map(int, input().split())
+queue = deque(range(1, n+1))
+out = []
+while queue:
+    out.append(queue.popleft())
+    queue.rotate(-k)
+print(*out)
+""",
+    "WALK": """n, m = map(int, input().split())
+edges = [set() for _ in range(n+1)]
+for _ in range(m):
+    a, b = map(int, input().split())
+    edges[a].add(b)
+k = int(input())
+path = list(map(int, input().split()))
+for i in range(1, k):
+    if path[i] not in edges[path[i-1]]:
+        print(i)
+        break
+else:
+    print(0)
+"""
+}
+MISTAKES.update({"COOL": ("gap > best", "gap >= best"), "SEATS": ("(i+k)", "(i-k)"), "SEAL": (" or stack[-1] != match[ch]", ""),
+                 "CALL": ("rotate(-k)", "rotate(k)"), "WALK": ("edges[a].add(b)", "edges[a].add(b); edges[b].add(a)")})
+
+
 def wrong(code):
+    program = (SUPPLEMENT if code in SUPPLEMENT else PROGRAMS)[code]
     old, new = MISTAKES[code]
-    if PROGRAMS[code].count(old) != 1:
+    if program.count(old) != 1:
         raise ValueError(code)
-    return PROGRAMS[code].replace(old, new)
+    return program.replace(old, new)

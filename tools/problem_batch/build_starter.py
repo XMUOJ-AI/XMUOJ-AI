@@ -8,19 +8,19 @@ import tempfile
 
 from build_graph_demo import exercise, EXERCISES, STAMP
 from build_qduoj_batch import build_package, content_hash, write_zip
-from starter.catalog import TOPICS, CATALOG
-from starter.cases import cases
+from starter.catalog import TOPICS, CATALOG, PREREQUISITES
+from starter.cases import cases, prerequisite_cases
 
 BATCH = "xmuoj-starter-1.0.0"
 
 
-def new_record(root, code, spec):
+def new_record(root, code, spec, generator=cases):
     key = "xmuoj_" + code
     folder = root / "testcases" / key
     folder.mkdir(parents=True)
     all_cases = []
     used = set()
-    for question, correct in cases(code):
+    for question, correct in generator(code):
         if question in used:
             continue
         used.add(question)
@@ -55,21 +55,27 @@ def new_record(root, code, spec):
     return record
 
 
-def build(target):
+def build(target, prerequisites=False):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        records = [exercise(root, kind) for kind in EXERCISES] + [new_record(root, code, spec) for code, spec in CATALOG.items()]
+        if prerequisites:
+            records = [new_record(root, code, spec, prerequisite_cases) for code, spec in PREREQUISITES.items()]
+        else:
+            records = [exercise(root, kind) for kind in EXERCISES] + [new_record(root, code, spec) for code, spec in CATALOG.items()]
         (root / "problems.jsonl").write_bytes("".join(json.dumps(r, ensure_ascii=False)+"\n" for r in records).encode())
         with (root / "tag_mapping.csv").open("w", encoding="utf8", newline="") as handle:
             writer = csv.writer(handle, lineterminator="\n")
             writer.writerow(["source_platform", "source_tag", "unified_tag", "knowledge_code", "confidence"])
             for code, topic in TOPICS.items():
                 writer.writerow(["xmuoj", code.upper(), topic, "demo_"+code, "1.0"])
-        files, _ = build_package(root, batch_id=BATCH, generated_at=STAMP)
+        batch = "xmuoj-prerequisites-1.0.0" if prerequisites else BATCH
+        files, _ = build_package(root, batch_id=batch, generated_at=STAMP)
         write_zip(files, target)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
-    build(parser.parse_args().destination)
+    parser.add_argument("--prerequisites", action="store_true", help="Build the five additional prerequisite exercises only")
+    args = parser.parse_args()
+    build(args.destination, args.prerequisites)

@@ -229,3 +229,64 @@ def cases(kind):
     else:
         generator = stream
     return generator(kind, rng)
+
+
+def prerequisite_cases(kind):
+    rng = Random("xmuoj-prerequisites-v1/" + kind)
+    sizes = (3, 6, 11, 20, 37, 70, 129, 237, 719, 997)
+    if kind == "COOL":
+        fixed = [[16, 12, 18, 14, 13], [30], [-30, 0, 50], [50, -30], [1]*1000]
+        for values in fixed + [rng.choices(range(-30, 51), k=n) for n in sizes]:
+            drop, end = min([(b-a, i) for i, (a, b) in enumerate(zip(values, values[1:]), start=2) if b < a], default=(0, 0))
+            yield line([len(values)]) + line(values), line([-drop, end])
+    elif kind == "SEATS":
+        fixed = [([14, 3, 11, 20], 1), ([1000000], 1000000000), ([4, 3, 1], 0), ([5, 8, 7], 3), (list(range(1, 1001)), 999999999)]
+        for values, k in fixed + [(rng.sample(range(1, 1000001), n), rng.randrange(10**9+1)) for n in sizes]:
+            split = len(values) - k % len(values)
+            yield line([len(values), k]) + line(values), line(values[split:]+values[:split])
+    elif kind == "SEAL":
+        # Erase adjacent matching pairs to a fixed point, keeping original offsets for remaining closers.
+        examples = ["([)]", "([])[]", "(", "]", "(" * 500 + ")" * 500]
+        for i, n in enumerate(sizes):
+            parts = rng.choices(["()", "[]", "(())", "[()]", "([])", "[[]]"], k=n//5)
+            examples.append("".join(parts)+("[(]", "[", "()", ")", "[()])[")[i % 5])
+        for text in examples:
+            indexed = list(enumerate(text, 1))
+            while True:
+                removed = set()
+                for i, (_, letter) in enumerate(indexed[:-1]):
+                    if letter+indexed[i+1][1] in ("()", "[]"):
+                        removed.update((i, i+1))
+                if not removed:
+                    break
+                indexed = [pair for i, pair in enumerate(indexed) if i not in removed]
+            first = next((i for i, letter in indexed if letter in ")]"), len(text)+1 if indexed else 0)
+            yield line([text]), line([first])
+    elif kind == "CALL":
+        for n, k in [(5, 1), (1, 30), (2, 0), (1000, 30), (1000, 0)] + [(n, rng.randint(1, 30)) for n in sizes]:
+            remaining = list(range(1, n+1))
+            order, cursor = [], 0
+            while remaining:
+                order.append(remaining.pop(cursor))
+                if remaining:
+                    cursor = (cursor+k) % len(remaining)
+            yield line([n, k]), line(order)
+    elif kind == "WALK":
+        samples = [(3, [(1, 2), (3, 2)], [1, 2, 3]), (1, [], [1]), (2, [], [1, 2]), (3, [(1, 2)], [1, 1]),
+                   (60, list(permutations(range(1, 61), 2)), [1, 60]*500)]
+        for i, length in enumerate(sizes):
+            n = rng.randint(4, 60)
+            path = [1+j % n for j in range(length)]
+            edges = set(zip(path, path[1:]))
+            if i % 3:
+                pos = rng.randrange(min(n, length-1))
+                a, b = path[pos:pos+2]
+                edges.remove((a, b))
+                edges.add((b, a))
+            samples.append((n, sorted(edges), path))
+        for n, edges, path in samples:
+            pairs = set(edges)
+            failure = next((i for i, pair in enumerate(zip(path, path[1:]), 1) if pair not in pairs), 0)
+            yield line([n, len(edges)]) + "".join(map(line, edges)) + line([len(path)]) + line(path), line([failure])
+    else:
+        raise ValueError(kind)
