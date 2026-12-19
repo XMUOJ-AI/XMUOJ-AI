@@ -71,6 +71,13 @@ case "$action" in
     up) full up -d --wait --wait-timeout 210 >&2 ;;
     status) full ps -a ;;
     stop) full stop --timeout 45 ;;
+    down)
+        # Retire only a stopped acceptance project. Do not forward any volume-removal flags.
+        if (( $# )); then echo 'Usage: down (keeps volumes)' >&2; exit 2; fi
+        running=$(docker ps -q --filter "label=com.docker.compose.project=$project")
+        if [[ -n "$running" ]]; then echo 'Stop the acceptance project first' >&2; exit 1; fi
+        full down --timeout 45
+        ;;
     seed|judge) stage; run starter "$action" ;;
     expand|check-expansion) stage; run expand "$action" ;;
     compiled|patterns|recommendations) stage; run "$action" ;;
@@ -132,7 +139,7 @@ PYTHON
         stage
         run functional recover "$@"
         ;;
-    *) echo 'Actions: up-base, seed, semantic, walkthrough, expand, check-expansion, base, up, judge, compiled, patterns, recommendations, readings, burst, mixed, browser, reminder, capture, recover, vectors, status, stop' >&2; exit 1 ;;
+    *) echo 'Actions: up-base, seed, semantic, walkthrough, expand, check-expansion, base, up, judge, compiled, patterns, recommendations, readings, burst, mixed, browser, reminder, capture, recover, vectors, status, stop, down' >&2; exit 1 ;;
 esac
 exit 0
 }
