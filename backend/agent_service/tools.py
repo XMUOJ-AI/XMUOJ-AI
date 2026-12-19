@@ -102,6 +102,16 @@ def enriched(rows):
     return [dict(row, knowledge_id=ids[row["knowledge_code"]]) for row in rows if row["knowledge_code"] in ids]
 
 
+def permitted_patterns(problem):
+    # A pattern may be restricted by *both* an exercise and a topic. Neither restriction
+    # can grant access around the other, including when a cached run is opened again.
+    topics = ProblemKnowledge.objects.filter(
+        problem=problem, review_status="approved", knowledge_point__status="active").values_list("knowledge_point_id", flat=True)
+    return ErrorPattern.objects.filter(Q(problem=problem) | Q(problem__isnull=True),
+                                       Q(knowledge_point_id__in=topics) | Q(knowledge_point__isnull=True),
+                                       review_status="approved").exclude(problem__isnull=True, knowledge_point__isnull=True)
+
+
 def handle(ctx, name, a):
     if name == "get_student_profile":
         data = learning.student_profile(ctx.user_id)
@@ -160,8 +170,7 @@ def handle(ctx, name, a):
                 item["code_changed"] = i + 1 >= len(rows) or rows[i].code != rows[i + 1].code
         return result
     if name in ("get_error_patterns", "search_error_patterns"):
-        ids = ProblemKnowledge.objects.filter(problem=problem, review_status="approved", knowledge_point__status="active").values_list("knowledge_point_id", flat=True)
-        patterns = ErrorPattern.objects.filter(Q(problem=problem) | Q(knowledge_point_id__in=ids), review_status="approved", verdict=a["verdict"]).order_by("priority", "code")[:20]
+        patterns = permitted_patterns(problem).filter(verdict=a["verdict"]).order_by("priority", "code")[:20]
         # Deterministic keyword relevance, never persist or index the student's source code.
         candidates = []
         words = set(re.findall("\\w+", a["code_snippet"].lower()))
@@ -304,8 +313,10 @@ def dependency_version(ids):
 def check_references(refs):
     def changed():
         raise ContractError("AGENT_DEPENDENCY_NOT_READY", "引用资料已变化或撤回，请创建新运行", 503, retryable=True)
+    problems = []
     for ref in refs.get("problems", []):
-        if problem_version(visible_problem(ref["id"])) != ref["version"]:
+        problems.append(visible_problem(ref["id"]))
+        if problem_version(problems[-1]) != ref["version"]:
             changed()
     for ref in refs.get("submissions", []):
         sub = owned_submission(ref["user_id"], ref["id"])
@@ -322,9 +333,12 @@ def check_references(refs):
             visible_problem(document.metadata["problem_id"])
         if document.metadata.get("knowledge_id"):
             knowledge_point(document.metadata["knowledge_id"])
-    for ref in refs.get("patterns", []):
-        pattern = ErrorPattern.objects.filter(pk=ref["id"], review_status="approved").first()
-        if not pattern or timestamp(pattern.updated_time) != ref["version"]:
+    if refs.get("patterns"):
+        if len(problems) != 1:
+            changed()
+        expected = {ref["id"]: ref["version"] for ref in refs["patterns"]}
+        current = permitted_patterns(problems[0]).filter(pk__in=expected).values_list("id", "updated_time")
+        if expected != {pk: timestamp(updated) for pk, updated in current}:
             changed()
     if "dependency_scope" in refs and dependency_version(refs["dependency_scope"]) != refs["dependency_version"]:
         changed()

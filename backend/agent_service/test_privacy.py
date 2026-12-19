@@ -7,13 +7,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from knowledge.models import ProblemKnowledge
+from knowledge.tests import make_problem, make_point
 from learning.models import LearningPath, LearningPathStep
 from learning.ratings import replay_user
 from learning.review import recent_review
 from rag.models import RagDocument
 from rag.services import ingest_document
 from utils.contract_api import ContractError
-from . import policy, provider, runtime, services
+from . import policy, provider, runtime, services, tools
 from .models import AgentRun, AgentMessage, ErrorPattern, ProviderAttempt
 from .tests import CODE, Fixture
 
@@ -140,6 +142,27 @@ class PrivacyTests(Fixture, TestCase):
                 services.authorize_run(self.user, feedback.pk)
             self.assertEqual(packets, [])
             self.assertNotIn(self.sub.code, str(feedback.tool_calls.get().arguments))
+
+    def test_joint_error_pattern_requires_both_scopes_on_generation_and_replay(self):
+        other = make_problem(self.author, "PRIVATE2", visible=False)
+        inactive = make_point("archived", self.author, status="draft")
+        rows = [("other", other, self.point), ("archived", self.problem, inactive), ("both", self.problem, self.point),
+                ("topic", None, self.point), ("problem", self.problem, None)]
+        for code, problem, point in rows:
+            ErrorPattern.objects.create(code=code, problem=problem, knowledge_point=point, verdict="WA", cause_short="边界",
+                                        fix_direction="手推一个小样例。", retrieval_text="print", review_status="approved")
+        run = self.execute(self.payload())
+        self.assertEqual(run.status, "succeeded", run.error_code)
+        refs = run.tool_calls.get().result_summary["references"]
+        included = ErrorPattern.objects.filter(pk__in=[r["id"] for r in refs["patterns"]]).values_list("code", flat=True)
+        self.assertEqual(set(included), {"topic", "problem", "both"})
+        tools.check_references(refs)
+        ProblemKnowledge.objects.filter(problem=self.problem).delete()
+        with self.assertRaises(ContractError):
+            tools.check_references(refs)
+        with self.assertRaises(ContractError):
+            services.authorize_run(self.user, run.pk)
+        self.assertEqual(list(tools.permitted_patterns(self.problem).values_list("code", flat=True)), ["problem"])
 
     def test_no_automatic_retry_or_tool_followup_and_real_admission(self):
         calls = {"tool_calls": [{"function": {"name": "get_submission", "arguments": "SYNTHETIC_PRIVATE"}}]}
