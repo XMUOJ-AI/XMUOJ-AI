@@ -6,7 +6,8 @@
       <template v-if="request.service_type === 'code_explanation'">
         <p>{{ result.summary }}</p>
         <section v-for="(item, index) in result.sections" :key="index"><h4>{{ item.title }}</h4><p>{{ item.explanation }}</p><small v-if="item.code_refs.length">代码位置：{{ item.code_refs.join('、') }}</small></section>
-        <h4>复杂度</h4><p>时间：{{ result.complexity.time }}；空间：{{ result.complexity.space }}</p>
+        <p v-if="result.complexity.time === '待验证' && result.complexity.space === '待验证'" class="notice">复杂度待验证，先核对判题未通过的原因。</p>
+        <template v-else><h4>复杂度</h4><p>时间 {{ result.complexity.time }} · 空间 {{ result.complexity.space }}</p></template>
         <ul><li v-for="item in result.complexity.assumptions" :key="item">{{ item }}</li></ul>
         <h4 v-if="result.improvement_directions.length">改进方向</h4><ul><li v-for="item in result.improvement_directions" :key="item">{{ item }}</li></ul>
       </template>

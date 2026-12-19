@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
+from jsonschema import Draft7Validator
 from learning.services import current_path
 from rag.adapters import config
 from rag.services import token_count
@@ -12,6 +13,7 @@ from . import provider
 from .contracts import RESULT_SCHEMAS, model_tools, result_schema, validate_api
 from .models import AgentRun, AgentConversation, AgentDispatch
 from .safety import check_output
+from .structured import check_grounding, constrain
 from .services import authorize_run, model_ready, review_topic, verify_quote
 from .tools import ToolContext, append_message, dispatch, owned_submission, submission_data, timestamp
 
@@ -69,20 +71,30 @@ def execute(run_id):
                        "reading": topic["source"]["excerpt"]}
             instruction += ("仅依据近七天该知识点的汇总和所附资料复盘。quote 必须逐字摘录 reading 中连续的 8 至 160 个字符。"
                             "不推断学生代码和个人特征，不给掌握结论，不杜撰资料。提出一个可执行的复习步骤。")
-        schema = result_schema(run.service_type)
+        constrained = config("AGENT_MODEL_MODE", "tools") == "json_schema"
+        if constrained:
+            schema, guidance = constrain(ctx, initial)
+            instruction += guidance
+        else:
+            schema = result_schema(run.service_type)
         messages = [{"role": "system", "content": instruction + "\n输出Schema：" + json.dumps(schema, ensure_ascii=False)},
                     {"role": "user", "content": json.dumps(initial, ensure_ascii=False, default=str)}]
         output = None
         for _ in range(9):
             if time.monotonic() >= deadline:
                 raise ContractError("AGENT_PROVIDER_TIMEOUT", "运行超过30秒", 504, retryable=True)
-            message, usage = provider.complete(messages, model_tools(run.service_type), deadline)
+            if constrained:
+                message, usage = provider.complete(messages, [], deadline, schema=schema)
+            else:
+                message, usage = provider.complete(messages, model_tools(run.service_type), deadline)
             run.input_tokens += usage["prompt_tokens"]
             run.output_tokens += usage["completion_tokens"]
             if run.output_tokens > 2000:
                 raise ContractError("AGENT_BUDGET_EXCEEDED", "模型输出预算超过2000tokens", 429)
             calls = message.get("tool_calls") or []
             if calls:
+                if constrained:
+                    raise ContractError("AGENT_TOOL_NOT_ALLOWED", "结构化输出模式不允许模型调用工具", 403)
                 if not isinstance(calls, list) or len(calls) > 8 or run.tool_call_count + len(calls) > 8:
                     raise ContractError("AGENT_BUDGET_EXCEEDED", "工具调用次数超过限制", 429)
                 messages.append({"role": "assistant", "content": message.get("content"), "tool_calls": calls})
@@ -110,6 +122,10 @@ def execute(run_id):
             raise ContractError("AGENT_PROVIDER_TIMEOUT", "运行超过30秒", 504, retryable=True)
         validate_api(RESULT_SCHEMAS[run.service_type], output, output=True)
         check_output(output)
+        if constrained:
+            if not Draft7Validator(schema).is_valid(output):
+                raise ContractError("AGENT_OUTPUT_BLOCKED", "输出未遵守本次题目或路径的限制", 422)
+            check_grounding(run, output, initial)
         if run.service_type == "learning_review":
             verify_quote(topic, output)
         if token_count(json.dumps(output, ensure_ascii=False)) > 2000:

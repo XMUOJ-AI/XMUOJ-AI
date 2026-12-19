@@ -49,6 +49,8 @@ def verify_quote(topic, output):
 
 
 def model_ready():
+    if config("AGENT_MODEL_MODE", "tools") not in ("tools", "json_schema"):
+        fail("DEPENDENCY_NOT_READY", "模型输出模式配置有误", 503, True)
     if not config("AGENT_MODEL_URL") or not config("AGENT_MODEL_NAME"):
         fail("DEPENDENCY_NOT_READY", "模型服务尚未配置", 503, True)
 
@@ -145,6 +147,8 @@ def create_run(user, data, key):
     payload = dict(data)
     context = {"user_id": user.pk, "request": data, "prompt": "agent-v2-hints-only", "model": config("AGENT_MODEL_NAME", ""),
                "model_config_version": config("AGENT_MODEL_CONFIG_VERSION", "v1")}
+    if config("AGENT_MODEL_MODE", "tools") != "tools":
+        context["model_mode"] = config("AGENT_MODEL_MODE")
     service = data["service_type"]
     if "submission_id" in data:
         submission = owned_submission(user.pk, data["submission_id"])

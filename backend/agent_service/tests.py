@@ -152,6 +152,98 @@ class Fixture:
 
 @override_settings(ROOT_URLCONF="agent_service.tests_urls", AGENT_MODEL_URL="http://127.0.0.1/fixture", AGENT_MODEL_NAME="fixture", AGENT_THINK_SECONDS=0)
 class AgentTests(Fixture, TestCase):
+    @override_settings(AGENT_MODEL_MODE="json_schema")
+    def test_structured_path_is_bound_before_and_after_inference(self):
+        path = LearningPath.objects.create(user=self.user, target_knowledge=self.point)
+        LearningPathStep.objects.create(learning_path=path, step_order=1, knowledge_point=self.point, problem=self.problem,
+                                        reason_code="target_practice", reason_text="练习")
+        run = self.create({"service_type": "learning_path_explanation", "options": {"language": "zh-CN"}})
+        output = {"path_id": str(path.pk), "overview": "复习", "steps": [{"order": 2, "knowledge_code": self.point.code, "reason": "练习"}],
+                  "next_action": "试一试", "contains_full_solution": False}
+        with patch("agent_service.provider.post_json", return_value={"choices": [{"message": response(output)[0]}]}) as post:
+            runtime.execute(run.pk)
+        body = post.call_args.args[1]
+        self.assertNotIn("tools", body)
+        self.assertNotIn("user_id", json.loads(body["messages"][1]["content"]))
+        schema = body["response_format"]["json_schema"]["schema"]
+        self.assertEqual(schema["properties"]["path_id"], {"enum": [str(path.pk)]})
+        self.assertEqual(schema["properties"]["steps"]["items"][0]["properties"]["order"]["enum"], [1])
+        run.refresh_from_db()
+        self.assertEqual((run.status, run.output_payload), ("blocked", None))
+
+    @override_settings(AGENT_MODEL_MODE="json_schema")
+    def test_structured_code_prefetch_is_audited_and_checks_line_ranges(self):
+        body = self.payload("code_explanation")
+        data = deepcopy(CODE)
+        data["complexity"] = {"time": "待验证", "space": "待验证", "assumptions": []}
+        run = self.create(body)
+        with patch("agent_service.provider.complete", return_value=response(data)) as complete:
+            runtime.execute(run.pk)
+        run.refresh_from_db()
+        self.assertEqual((run.status, run.tool_call_count), ("succeeded", 2))
+        self.assertEqual(set(run.tool_calls.values_list("tool_name", flat=True)), {"get_problem_info", "search_error_patterns"})
+        self.assertNotIn(self.sub.code, str(run.tool_calls.get(tool_name="search_error_patterns").arguments))
+        sent = json.loads(complete.call_args.args[0][1]["content"])
+        self.assertEqual(sent["submission"]["code"], "L1 print(1)")
+        self.assertEqual(sent["problem"]["title"], self.problem.title)
+        with override_settings(AGENT_MODEL_MODE="tools"):
+            self.assertIsNone(self.create(body).cached_from_id)
+        self.problem.title = "题面版本发生变化"
+        self.problem.save(update_fields=["title"])
+        with self.assertRaises(ContractError):
+            services.authorize_run(self.user, run.pk)
+        data["sections"][0]["code_refs"] = ["L2"]
+        another = self.create(body)
+        with patch("agent_service.provider.complete", return_value=response(data)):
+            runtime.execute(another.pk)
+        another.refresh_from_db()
+        self.assertEqual((another.status, another.output_payload), ("blocked", None))
+
+    @override_settings(AGENT_MODEL_MODE="json_schema")
+    def test_structured_failure_direction_must_match_a_current_reviewed_pattern(self):
+        pattern = ErrorPattern.objects.create(code="boundary", problem=self.problem, verdict="WA", cause_short="输入边界",
+                                              fix_direction="先检查单个点的情况。", retrieval_text="print",
+                                              review_status="approved", created_by=self.author, reviewed_by=self.other)
+        data = deepcopy(CODE)
+        data["complexity"] = {"time": "待验证", "space": "待验证", "assumptions": []}
+        data["sections"][0]["title"] = "请先验证这一点"
+        run = self.create(self.payload("code_explanation"))
+        with patch("agent_service.provider.complete", return_value=response(data)):
+            runtime.execute(run.pk)
+        run.refresh_from_db()
+        self.assertEqual(run.status, "blocked")
+        data["improvement_directions"] = [pattern.fix_direction]
+        run = self.create(self.payload("code_explanation"))
+        with patch("agent_service.provider.complete", return_value=response(data)):
+            runtime.execute(run.pk)
+        self.assertEqual(services.authorize_run(self.user, run.pk).output_payload, data)
+        pattern.review_status = "disabled"
+        pattern.save()
+        with self.assertRaises(ContractError):
+            services.authorize_run(self.user, run.pk)
+
+    @override_settings(AGENT_MODEL_MODE="json_schema")
+    def test_structured_hints_block_direct_disclosures_and_unrequested_calls(self):
+        self.point.aliases = ["BFS"]
+        self.point.save(update_fields=["aliases"])
+        conv, _ = services.start_conversation(self.user, {"service_type": "socratic_hint", "problem_id": self.problem._id})
+        request = {"service_type": "socratic_hint", "options": {"language": "zh-CN"}, "problem_id": self.problem._id,
+                   "conversation_id": str(conv.pk), "student_explanation": "需要选一条最短的线路"}
+        hint = {"hint_level": 1, "question": "用Ｂ F S试试看？", "focus": "理解题意", "next_hint_available_at": None, "contains_full_solution": False}
+        run = self.create(request)
+        with patch("agent_service.provider.complete", return_value=response(hint)):
+            runtime.execute(run.pk)
+        run.refresh_from_db()
+        self.assertEqual(run.status, "blocked")
+        other = self.create(request)
+        unexpected = ({"tool_calls": [{"id": "forbidden"}]}, {"prompt_tokens": 2, "completion_tokens": 1})
+        with patch("agent_service.provider.complete", return_value=unexpected):
+            runtime.execute(other.pk)
+        other.refresh_from_db()
+        conv.refresh_from_db()
+        self.assertEqual((other.error_code, conv.current_hint_level), ("AGENT_TOOL_NOT_ALLOWED", 0))
+        self.assertFalse(conv.messages.filter(role="assistant").exists())
+
     def test_review_only_sends_aggregate_and_blocks_invented_or_revoked_sources(self):
         from learning.ratings import replay_user
         from learning.review import recent_review

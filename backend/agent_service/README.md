@@ -34,6 +34,8 @@
 
 - `AGENT_MODEL_URL`：完整 HTTP(S) chat-completions 协议地址；`AGENT_MODEL_NAME` 必填；`AGENT_MODEL_API_KEY` 可选 Bearer 凭证。未配置返回 `AGENT_DEPENDENCY_NOT_READY`，运行中供应商失败返回可重试错误，不填充假答案。
 - `AGENT_MODEL_CONFIG_VERSION`：默认 `v1`，供应商参数或政策变更时递增以使缓存失效。`AGENT_THINK_SECONDS` 默认 `180`。
+- `AGENT_MODEL_MODE` 默认 `tools`，沿用下述协议。支持约束生成且不需要模型自主调工具的本地服务可显式使用 `json_schema`，要求支持 chat-completions 的 JSON Schema 和 Draft 7 元组数组。以 [llama.cpp 的响应格式](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)做本地验证。Web 和 worker 务必采用相同配置，切换模型或提示后递增配置版本。
+- 可选结构化模式下，运行器通过原有工具预取题目引导和代码解读所需的可见题面，保留审计与撤回检查。模型不能自行调用工具。运行器固定路径顺序、提示级别和时间，首级提示检查主知识点名称及别名，未通过的代码先排查错误并将复杂度标为待验证。对合法行号的文字解释仍需人工核对。
 - 模型协议：POST JSON 的 `model/messages/tools/tool_choice/response_format/max_tokens/temperature`；返回 `choices[0].message`（`content` JSON 字符串或 `tool_calls`）及可选 `usage.prompt_tokens/completion_tokens`。必须支持受控 function calling 与 JSON 结果。没有 usage 时审计计数保持 0，表示供应商未报告；它不是估算 token 数。输出同时执行确定性词元上限检查。
 - `python manage.py rundramatiq --queues agent` 启动实际 worker。独立进程运行 `python manage.py dispatch_agent_runs`，由运维调度器周期调用（建议每分钟）；它重发超过 60 秒未启动的队列意图，并将失联的 running 运行标为可重试超时。重复队列消息不会再次执行已认领运行。调用者使用新幂等键重试失败运行。
 - 数据库迁移 `agent_service/0001_initial.py` 含六个基线对象以及 AgentDispatch outbox。追加字段 request_hash 区分幂等请求与缓存上下文；conversation 关联冻结实际会话；error_retryable、feedback.updated_time 服务于已有响应契约。
