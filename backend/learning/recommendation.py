@@ -105,7 +105,7 @@ def assign(ordered, candidates):
 
 def choose(user_id, points, target):
     ratings = dict(StudentKnowledgeState.objects.filter(user_id=user_id).values_list("knowledge_point_id", "rating"))
-    evidence = summaries([user_id])
+    evidence = summaries([user_id]) if ratings else {}
     levels = {pk: evidence.get((user_id, pk), EMPTY).level for pk in points}
     mappings = visible_mappings().exclude(problem_id__in=completed(user_id).values("problem_id"))
     if target:

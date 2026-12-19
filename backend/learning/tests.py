@@ -208,6 +208,9 @@ class LearningAPITests(LearningFixture, TestCase):
         first = self.call("post", "recommendation/refresh", {"target_knowledge_code": "bfs"}, HTTP_IDEMPOTENCY_KEY="visible")["data"]
         self.assertEqual([x["knowledge_code"] for x in first["steps"]], ["queue", "bfs"])
         self.assertEqual(first["steps"][1]["problem_id"], "LEARN1")
+        self.assertEqual(LearningRefreshRequest.objects.get(key="visible").response, {"path_id": first["path_id"]})
+        # Older keys retained a full copy of the response. Never replay this stored title after withdrawal.
+        LearningRefreshRequest.objects.filter(key="visible").update(response=first)
         self.assertNotIn("掌握不足", first["steps"][0]["reason_text"])
         self.problem.visible = False
         self.problem.save()

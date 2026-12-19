@@ -157,13 +157,13 @@ def refresh_path(user_id, target_code=None, key=None):
                 if not path:
                     fail("PATH_NOT_FOUND", "原学习路径已失效，请重新生成", 404, retryable=True)
                 return path_data(path)
-        points = {x.pk: x for x in KnowledgePoint.objects.filter(status="active")}
+        points = {x.pk: x for x in KnowledgePoint.objects.filter(status="active").only("id", "code", "name", "status", "level")}
         by_code = {x.code: x for x in points.values()}
         target = by_code.get(target_code) if target_code else None
         if target_code and target is None:
             fail("INPUT_INVALID", "目标知识点不可用")
-        last = LearningPath.objects.filter(user_id=user_id).order_by("-generated_time").first()
-        if last and (timezone.now() - last.generated_time).total_seconds() < getattr(settings, "LEARNING_REFRESH_INTERVAL", 10):
+        last = LearningPath.objects.filter(user_id=user_id).order_by("-generated_time").values_list("generated_time", flat=True).first()
+        if last and (timezone.now() - last).total_seconds() < getattr(settings, "LEARNING_REFRESH_INTERVAL", 10):
             fail("RATE_LIMITED", "刷新过于频繁，请稍后重试", 429, retryable=True)
         selected = list(choose(user_id, points, target))
         snapshot = {"ratings": {}, "steps": {}}
@@ -183,5 +183,6 @@ def refresh_path(user_id, target_code=None, key=None):
         LearningPathStep.objects.bulk_create(steps)
         result = path_data(path)
         if key:
-            LearningRefreshRequest.objects.create(user_id=user_id, key=key, fingerprint=fingerprint, response=result)
+            # Keep the identity only. Old rows with a full response are also read through path_data.
+            LearningRefreshRequest.objects.create(user_id=user_id, key=key, fingerprint=fingerprint, response={"path_id": result["path_id"]})
         return result

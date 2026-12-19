@@ -25,6 +25,8 @@ def recheck(path):
     mappings = visible_mappings().filter(knowledge_point_id=OuterRef("knowledge_point_id"), problem_id=OuterRef("problem_id"))
     passed = completed(path.user_id).filter(problem_id=OuterRef("problem_id"))
     return (path.steps.select_related("knowledge_point", "problem")
+            .defer("problem__description", "problem__input_description", "problem__output_description", "problem__hint",
+                   "problem__template", "problem__samples", "knowledge_point__description")
             .annotate(mapped=Exists(mappings), passed=Exists(passed)))
 
 
