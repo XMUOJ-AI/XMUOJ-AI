@@ -50,6 +50,8 @@ class Participant:
     def __init__(self, index, uid, client):
         self.index, self.uid, self.client = index, uid, client
         self.timings = defaultdict(list)
+        self.slot = None
+        self.by_minute = defaultdict(lambda: defaultdict(list))
         self.errors = Counter()
         self.calls = Counter()
         self.sent = {}
@@ -73,7 +75,10 @@ class Participant:
                 assert all(item["title"] != "权限哨兵" for item in data["articles"])
             elif label == "submit":
                 assert data["submission_id"] not in self.sent
-            self.timings[label].append((time.perf_counter()-start)*1000)
+            duration = (time.perf_counter()-start)*1000
+            self.timings[label].append(duration)
+            if self.slot is not None:
+                self.by_minute[self.slot][label].append(duration)
             return data
         except Exception as exc:
             # Never copy response bodies, credentials or input strings into the shared report.
@@ -94,6 +99,8 @@ class Participant:
         while slot * 5 + self.index / 6 < seconds:
             expected = start + 5*slot + self.index / 6
             time.sleep(max(0, expected-time.monotonic()))
+            self.slot = slot // 12
+            self.by_minute[self.slot]["schedule_lag"].append(max(0, time.monotonic()-expected)*1000)
             # One refresh/session/minute, one submission/session/150 s. Spread arrivals over 30 slots.
             if with_judge and (slot + self.index) % 30 == 0:
                 self.submit(choices, (slot+self.index)//30)
@@ -208,6 +215,25 @@ def workload(people, choices, mode, seconds):
             "queue_peaks": {key: peaks[key] for key in ("queued", "running", "learning_waiting")}}
 
 
+def minutes(people):
+    """Bucket by scheduled time so late calls do not migrate to the next interval."""
+    totals = defaultdict(lambda: defaultdict(list))
+    for participant in people:
+        for minute, calls in participant.by_minute.items():
+            for key, values in calls.items():
+                totals[minute][key].extend(values)
+    result = []
+    for minute, calls in sorted(totals.items()):
+        ordinary = [v for k in ("problem", "profile", "review", "verdict") for v in calls[k]]
+        result.append({"minute": minute+1, "n_refresh": len(calls["refresh"]), "n_ordinary": len(ordinary),
+                       "p95_ms": {k: distribution(values).get("p95") for k, values in (
+                           ("refresh", calls["refresh"]), ("ordinary", ordinary), ("submit", calls["submit"]),
+                           ("readings", calls["readings"]), ("schedule_lag", calls["schedule_lag"]))},
+                       "refresh_over_1s": sum(ms > 1000 for ms in calls["refresh"]),
+                       "ordinary_over_500ms": sum(ms > 500 for ms in ordinary)})
+    return result
+
+
 def report(people):
     times, errors, calls = defaultdict(list), Counter(), Counter()
     for p in people:
@@ -246,6 +272,8 @@ def main():
     with markers() if judge else nullcontext():
         result.update(workload(people, choices, args.mode, args.seconds))
         result.update(report(people))
+        if args.mode in ("mixed", "base"):
+            result["minutes"] = minutes(people)
         if judge:
             result.update(audit(people))
     for p in people:

@@ -30,6 +30,26 @@ def cpu():
     return sum(ticks), ticks[3] + ticks[4]
 
 
+def sample():
+    # Read only numerical host counters. Pressure is optional on older kernels.
+    row = {"wall": time.monotonic(), "cpu": cpu()}
+    for name in ("cpu", "io", "memory"):
+        path = Path("/proc/pressure")/name
+        if path.is_file():
+            stats = path.read_text().splitlines()
+            row[name+"_pressure"] = int(stats[0].split("total=")[1])
+    return row
+
+
+def period(first, last):
+    duration = last["wall"]-first["wall"]
+    ticks = last["cpu"][0]-first["cpu"][0]
+    return {"elapsed_s": round(duration, 2),
+            "busy_pct": round(100*(ticks-last["cpu"][1]+first["cpu"][1])/max(1, ticks), 2),
+            **{k+"_pct": round((v-first[k])/(duration*10000), 2)
+               for k, v in last.items() if k.endswith("_pressure") and k in first}}
+
+
 def group(cid):
     root = Path("/sys/fs/cgroup")
     for path in (root/"docker"/cid, root/"system.slice"/("docker-"+cid+".scope")):
@@ -52,12 +72,23 @@ def main():
     start_events = {key: counters(path/"memory.events") for key, path in groups.items()}
     start = time.monotonic()
     samples, used, swap = 0, 0, 0
+    windows = []
+    previous = sample()
+    last_sample = previous["wall"]
+    max_gap = 0
     with tempfile.TemporaryFile() as output:
         command = ["docker", "exec", "-u", "900:903", "-e", "XMUOJ_ACCEPTANCE=compact", "-e", "PYTHONPATH=/tmp/qa:/app",
                    services["backend"], "python", "-u", "/tmp/qa/load.py", mode, *args]
         process = subprocess.Popen(command, stdout=output)
         while True:
             memory = counters("/proc/meminfo")
+            now = time.monotonic()
+            max_gap = max(max_gap, now - last_sample)
+            last_sample = now
+            if now - start >= (len(windows)+1) * 60:
+                current = sample()
+                windows.append(period(previous, current))
+                previous = current
             used = max(used, memory["MemTotal"] - memory["MemAvailable"])
             swap = max(swap, memory["SwapTotal"] - memory["SwapFree"])
             for key, path in groups.items():
@@ -81,6 +112,7 @@ def main():
     restarts = subprocess.check_output(["docker", "inspect", "-f", "{{.RestartCount}}", *services.values()], text=True).splitlines()
     result["machine"] = {
         "arch": platform.machine(), "cpus": os.cpu_count(), "memory_MiB": round(memory["MemTotal"]/1024, 2),
+        "minutes_including_setup": windows, "max_sample_gap_s": round(max_gap, 3),
         "sample_seconds": 1, "samples": samples, "elapsed_including_setup_s": round(time.monotonic() - start, 2),
         "peak_used_MiB": round(used/1024, 2), "swap_total_MiB": memory["SwapTotal"]/1024, "peak_swap_MiB": swap/1024,
         "vm_delta": {k: end_vm[k] - start_vm[k] for k in ("pswpin", "pswpout", "oom_kill")},
