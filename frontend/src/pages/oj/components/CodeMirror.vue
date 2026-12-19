@@ -180,6 +180,15 @@
       float: right;
     }
   }
+  @media (max-width: 900px) {
+    .header {
+      gap: 12px;
+      margin: 0 0 12px;
+      .adjust { width: 116px; margin-left: 5px; }
+      .fl-right { float: none; }
+      :deep(.ivu-col) { flex: 0 0 100%; width: 100%; max-width: 100%; }
+    }
+  }
 </style>
 
 <style>

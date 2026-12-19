@@ -1,5 +1,5 @@
 <template>
-  <div class="flex-container">
+  <div class="flex-container problem-layout">
     <div id="problem-main">
       <div v-if="$route.query.from === 'learning-path'" style="margin-bottom: 16px">
         <router-link :to="{name: 'user-home', query: {tab: 'learning-path', step: $route.query.step, path: $route.query.path, revision: $route.query.revision, mock_path: $route.query.mock_path}}">← 返回学习路径</router-link>
@@ -654,5 +654,28 @@
     margin-top: 20px;
     width: 500px;
     height: 440px;
+  }
+  .flex-container #problem-main { min-width: 0; }
+  @media (max-width: 900px) {
+    .problem-layout {
+      flex-direction: column;
+      #problem-main, #right-column { flex: none; width: 100%; margin: 0; }
+      #right-column :deep(.vertical-menu) { width: 100%; }
+    }
+    #problem-main :deep(.ivu-card-body) { padding: 16px !important; }
+    #problem-main :deep(.panel-title) { padding: 0; font-size: 19px; line-height: 1.5; }
+    #problem-content {
+      margin-top: -16px;
+      overflow-wrap: anywhere;
+      .title { margin-top: 16px; font-size: 17px; }
+      p.content { margin: 0; }
+      .sample .sample-input, .sample .sample-output { flex: 1; min-width: 0; margin-right: 0; }
+      .sample { gap: 12px; }
+      .sample pre { overflow-x: auto; }
+    }
+    #submit-code :deep(.ivu-col) { width: 100%; flex: 0 0 100%; max-width: 100%; }
+    #submit-code .status { margin-bottom: 12px; }
+    #pieChart .echarts { margin: auto; }
+    #pieChart-detail { width: 100%; }
   }
 </style>

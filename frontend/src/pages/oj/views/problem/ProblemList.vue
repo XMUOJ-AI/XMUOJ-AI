@@ -65,15 +65,37 @@
       </Tag>
     </div>
 
-    <Row type="flex" :gutter="18">
-      <Col :span="19">
+    <Row type="flex" :gutter="narrow ? 0 : 18" class="results">
+      <Col :span="narrow ? 24 : 19">
         <Panel shadow>
           <template #title><div>{{$t('m.Problem_List')}}</div></template>
           <template #extra><div class="list-summary">
             <span>{{total}}</span>
             <span>{{$t('m.Problem_Search_Summary')}}</span>
           </div></template>
-          <Table style="width: 100%; font-size: 15px;"
+          <div v-if="narrow" class="compact-problems">
+            <p v-if="loadings.table" role="status">正在读取题目…</p>
+            <p v-else-if="!problemList.length">没有符合条件的题目。</p>
+            <ul v-else>
+              <li v-for="problem in problemList" :key="problem._id">
+                <router-link :to="{ name: 'problem-details', params: { problemID: problem._id } }">
+                  <span>{{ problem._id }}</span>
+                  <strong>{{ problem.title }}</strong>
+                </router-link>
+                <div class="problem-facts">
+                  <span v-if="isAuthenticated && problem.my_status != null" :class="{ passed: problem.my_status === 0 }">{{ problem.my_status === 0 ? '已通过' : '已尝试' }}</span>
+                  <span>{{ $t('m.' + problem.difficulty) }}</span>
+                  <span>{{ problem.submission_number }} 次提交</span>
+                  <span>{{ $t('m.AC_Rate') }} {{ getACRate(problem.accepted_number, problem.submission_number) }}</span>
+                </div>
+                <p v-if="showSourceColumn">{{ $t('m.Source') }} {{ problem.source || '—' }}</p>
+                <div v-if="showTagColumn" class="problem-tags">
+                  <button v-for="tag in problem.tags" :key="tag" type="button" @click="filterByTag(tag)">{{ tag }}</button>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <Table v-else style="width: 100%; font-size: 15px;"
                  :columns="tableColumns"
                  :data="problemList"
                  :loading="loadings.table"
@@ -88,7 +110,7 @@
           @on-page-size-change="handlePageSizeChange"></Pagination>
       </Col>
 
-      <Col :span="5">
+      <Col :span="narrow ? 24 : 5">
         <div class="tag-sidebar-wrapper">
           <Panel :padding="12">
             <template #title><div class="taglist-title">{{$t('m.Tags')}}</div></template>
@@ -173,6 +195,7 @@
         tagKeyword: '',
         tagsExpanded: false,
         tagSearchTimer: null,
+        narrow: false,
         showSourceColumn: false,
         showTagColumn: false,
         loadings: {
@@ -192,14 +215,21 @@
       }
     },
     mounted () {
+      this.screenQuery = window.matchMedia?.('(max-width: 900px)')
+      if (this.screenQuery) {
+        this.onScreenChange(this.screenQuery)
+        this.screenQuery.addEventListener('change', this.onScreenChange)
+      }
       this.init()
     },
     beforeUnmount () {
+      this.screenQuery?.removeEventListener('change', this.onScreenChange)
       if (this.tagSearchTimer) {
         clearTimeout(this.tagSearchTimer)
       }
     },
     methods: {
+      onScreenChange (event) { this.narrow = event.matches },
       init (simulate = false) {
         this.routeName = this.$route.name
         let query = this.$route.query
@@ -474,12 +504,12 @@
           {
             title: '#',
             key: '_id',
-            width: 80,
+            width: 178,
             render: this.renderProblemLink
           },
           {
             title: this.$i18n.t('m.Title'),
-            width: this.showSourceColumn ? 320 : 420,
+            minWidth: this.showSourceColumn ? 222 : 280,
             render: this.renderTitleLink
           }
         )
@@ -750,5 +780,28 @@
 
   #pick-one {
     margin-top: 18px;
+  }
+  .compact-problems {
+    padding: 0 16px;
+    word-break: normal;
+    overflow-wrap: anywhere;
+    ul { list-style: none; }
+    li { border-top: 1px solid #e7eef6; padding: 12px 0; }
+    a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+    a span { font-size: 13px; color: #425975; }
+    a strong { font-size: 16px; color: #155b9d; }
+    .problem-facts, p { margin-top: 5px; color: #536781; font-size: 13px; }
+    .problem-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    .passed { color: #096957; }
+    button { cursor: pointer; padding: 3px 8px; margin: 4px 6px 0 0; color: #205690; background: #edf4ff; border: none; border-radius: 5px; }
+  }
+  @media (max-width: 900px) {
+    .results { gap: 16px; }
+    .results :deep(.ivu-col) { min-width: 0; }
+    .results :deep(.panel-title) { font-size: 17px; padding-left: 0; }
+    .list-summary span:last-child { display: none; }
+    .view-switch-group, .view-mode-switch { width: 100%; }
+    .search-hero { padding: 12px; }
+    .tag-sidebar-wrapper { position: static; }
   }
 </style>
