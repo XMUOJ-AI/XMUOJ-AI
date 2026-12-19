@@ -10,7 +10,7 @@ from threading import Barrier
 import time
 
 from common import api, student, wait
-from submissions import PROGRAMS, wrong
+from submissions import PROGRAMS, SUPPLEMENT, wrong
 from django.db import connections
 from django.db.models import Count, Sum
 from agent_service.models import AgentRun, ProviderAttempt
@@ -22,6 +22,7 @@ from judge.models import JudgeDispatch
 from learning.models import LearningSubmissionEvent, RatingHistory, StudentKnowledgeState
 from markers import intervals, markers
 
+ALL_PROGRAMS = {**PROGRAMS, **SUPPLEMENT}
 QUERY = {"knowledge_code": "graph_lab", "query": "每坐一次公交花费相同，怎样让换乘次数最少？"}
 TARGET = {"target_knowledge_code": "demo_bfs"}
 
@@ -89,7 +90,7 @@ class Participant:
         code, problem_id = choices[(self.index+cycle) % len(choices)]
         correct = (self.index+cycle) % 3 != 0
         data = self.measure("submit", "submission", {"language": "Python3", "problem_id": problem_id,
-                                                     "code": PROGRAMS[code] if correct else wrong(code)})
+                                                     "code": ALL_PROGRAMS[code] if correct else wrong(code)})
         if data:
             self.last = data["submission_id"]
             self.sent[self.last] = (self.uid, problem_id, 0 if correct else -1)
@@ -259,7 +260,9 @@ def main():
     if args.mode != "base":
         assert JudgeServer.objects.get().status == "normal"
     before = (AgentRun.objects.count(), ProviderAttempt.objects.count())
-    choices = [(code, Problem.objects.get(_id="XMUOJ-"+code, visible=True).pk) for code in sorted(PROGRAMS)]
+    known = {k.removeprefix("XMUOJ-"): v for k, v in Problem.objects.filter(visible=True, _id__startswith="XMUOJ-").values_list("_id", "pk")}
+    assert set(known) in (set(PROGRAMS), set(ALL_PROGRAMS)) and len(known) == Problem.objects.count()
+    choices = sorted(known.items())
     size = {"burst": 60, "readings": 4}.get(args.mode, 30)
     setup = time.monotonic()
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -267,7 +270,7 @@ def main():
     assert len({p.uid for p in people}) == size
     setup = round(time.monotonic()-setup, 2)
     info(f"{size} sessions ready in {setup}s")
-    result = {"mode": args.mode, "sessions": size, "setup_s": setup}
+    result = {"mode": args.mode, "sessions": size, "setup_s": setup, "exercise_pool": len(choices)}
     judge = args.mode in ("mixed", "burst")
     with markers() if judge else nullcontext():
         result.update(workload(people, choices, args.mode, args.seconds))
