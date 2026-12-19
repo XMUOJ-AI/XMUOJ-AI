@@ -1,5 +1,6 @@
 """Run inside the compact backend. Readiness checks never submit code or contact a provider."""
 import argparse
+from datetime import timedelta
 import json
 import os
 import socket
@@ -23,6 +24,32 @@ def encoder_ready(model, version):
         return False
 
 
+def judge_window(minutes, report):
+    """Report the latest state per submission, never an automatic change of verdict."""
+    from django.conf import settings
+    from django.db.models import Count
+    from django.utils import timezone
+    from judge.models import JudgeDispatch
+    from submission.models import JudgeStatus
+
+    outstanding = JudgeDispatch.objects.exclude(status="done")
+    active = dict(outstanding.order_by().values_list("status").annotate(n=Count("pk")))
+    recent = JudgeDispatch.objects.filter(status="done", updated_time__gte=timezone.now()-timedelta(minutes=minutes))
+    results = dict(recent.order_by().values_list("submission__result").annotate(n=Count("pk")))
+    wall = results.get(JudgeStatus.REAL_TIME_LIMIT_EXCEEDED, 0)
+    errors = results.get(JudgeStatus.SYSTEM_ERROR, 0)
+    report["judge"] = {
+        "per_server_ceiling": settings.JUDGE_SLOTS_PER_SERVER,
+        "queued": active.get("queued", 0), "running": active.get("running", 0), "failed": active.get("failed", 0),
+        "minutes": minutes, "recent_done": sum(results.values()), "wall_timeouts": wall,
+        "cpu_timeouts": results.get(JudgeStatus.CPU_TIME_LIMIT_EXCEEDED, 0), "system_errors": errors,
+    }
+    if wall:
+        report["warnings"].append("review_wall_timeouts_and_host_load")
+    if errors or active.get("failed"):
+        report["warnings"].append("review_failed_dispatches_or_system_errors")
+
+
 def inspect_site(options, report):
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "oj.settings")
     django.setup()
@@ -39,7 +66,11 @@ def inspect_site(options, report):
 
     socket.setdefaulttimeout(4)
     checks = report["checks"]
-    checks["web_and_workers"] = check_health() is None
+    failed_probe = check_health()
+    checks["web_and_workers"] = failed_probe is None
+    if failed_probe:
+        # check_health returns a fixed diagnostic without addresses or error details.
+        report["probe_failure"] = failed_probe
     checks["production_settings"] = not settings.DEBUG
     try:
         with redis.Redis.from_url(settings.REDIS_URL, socket_connect_timeout=3, socket_timeout=3) as cache:
@@ -66,6 +97,8 @@ def inspect_site(options, report):
             return
         healthy = sum(server.status == "normal" for server in JudgeServer.objects.filter(is_disabled=False))
         report["active_judges"] = healthy
+        if options.judge_window:
+            judge_window(options.judge_window, report)
         if options.practice:
             checks["judge_heartbeat"] = healthy > 0
             mapping = visible_mappings().filter(problem_id=OuterRef("pk"))
@@ -99,7 +132,11 @@ def main():
     parser.add_argument("--practice", action="store_true", help="Require a judge heartbeat and a mapped, usable problem")
     parser.add_argument("--semantic", action="store_true", help="Check local encoder and coverage of visible, bound chunks")
     parser.add_argument("--generation", choices=("disabled", "configured"), default="disabled")
+    parser.add_argument("--judge-window", type=int, metavar="MINUTES",
+                        help="Summarize outstanding tasks and latest verdicts updated in the last 1 to 1440 minutes")
     options = parser.parse_args()
+    if options.judge_window is not None and not 1 <= options.judge_window <= 1440:
+        parser.error("--judge-window must be between 1 and 1440 minutes")
     report = {"checks": {}, "warnings": []}
     try:
         inspect_site(options, report)
