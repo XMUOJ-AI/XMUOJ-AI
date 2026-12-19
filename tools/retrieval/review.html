@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <title>图论讲义复核 · 厦大软工大创</title>
+  <style>
+    :root { color-scheme:light; --ink:#152f43; --text:#415a6c; --dim:#506979; --line:#d5e0e5; --teal:#006e63; --mint:#e6f6f0; --amber:#97500f }
+    * { box-sizing:border-box }
+    body { margin:0; background:#f3f6f8; color:var(--ink); font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif }
+    h1,h2,h3,p { margin:0 }
+    button,.file { font:inherit; color:inherit; cursor:pointer; border:1px solid #cbd9df; border-radius:8px; background:white; padding:9px 16px; font-weight:550 }
+    button:hover:not(:disabled),.file:hover { border-color:var(--teal); color:var(--teal) }
+    button:disabled { cursor:default; opacity:.45 }
+    button:focus-visible,summary:focus-visible { outline:3px solid #2275cd; outline-offset:3px }
+    .primary,.primary:hover:not(:disabled) { color:white; background:var(--teal); border-color:var(--teal) }
+    .primary:hover:not(:disabled) { background:#00564e }
+    header { border-bottom:1px solid var(--line); background:white }
+    .wrap { max-width:1280px; margin:auto; padding:0 32px }
+    .bar,.tools,.brand,.line,.status { display:flex; align-items:center; gap:10px }
+    .bar,.line,.status { justify-content:space-between }
+    .bar { min-height:80px; gap:16px }
+    .brand svg { flex-shrink:0 }
+    .tools { flex-shrink:0; font-size:14px }
+    h1 { font-size:20px; font-weight:700; letter-spacing:.02em }
+    .brand p { font-size:12px; color:var(--dim) }
+    .layout { display:grid; grid-template-columns:352px minmax(0,1fr); align-items:start; gap:30px; padding-block:26px 36px }
+    aside { position:sticky; top:18px }
+    .question,.article,details { background:white; border:1px solid var(--line); border-radius:14px }
+    .question { padding:23px; border-top:4px solid var(--teal) }
+    .number { color:var(--teal); font-size:14px; font-weight:650; font-variant-numeric:tabular-nums }
+    .flag { padding:4px 10px; border-color:#dfd3bd; color:var(--amber); font-size:13px }
+    .flag[aria-pressed=true],.dot.flagged { background:#fff1d3; color:#85410b; border-color:#e5af58 }
+    #query { font-size:23px; line-height:1.48; margin:22px 0; min-height:104px; overflow-wrap:anywhere }
+    .help,#notice,.legend { color:var(--dim); font-size:13px }
+    #choice { margin:18px 0 0; border-top:1px solid var(--line); padding-top:16px; color:var(--teal); font-weight:600 }
+    #choice.empty { color:var(--dim); font-weight:400 }
+    #choice.uncertain { color:var(--amber) }
+    .nav { display:flex; gap:10px; margin:16px 0 }
+    .nav button { flex:1; padding:11px 6px }
+    .nav .primary { flex:1.65 }
+    details { padding:16px 19px }
+    summary { list-style:none; cursor:pointer; font-weight:650 }
+    summary::-webkit-details-marker { display:none }
+    #count { color:var(--teal); font-variant-numeric:tabular-nums }
+    .track { height:5px; background:#e8eef1; margin:10px 0 0; border-radius:5px; overflow:hidden }
+    #progress { height:100%; background:var(--teal) }
+    #grid { display:grid; grid-template-columns:repeat(10,1fr); gap:5px; margin-top:17px }
+    .dot { display:grid; place-items:center; font-size:12px; padding:0; font-variant-numeric:tabular-nums; line-height:1; aspect-ratio:1; border-radius:5px; font-weight:450; color:#476072 }
+    .dot.done { background:var(--mint); color:var(--teal); border-color:#a2d2c4 }
+    .dot.current { outline:2px solid var(--ink); outline-offset:1px; color:var(--ink); font-weight:700 }
+    .legend { margin-top:13px; display:flex; gap:16px }
+    .legend span::before { display:inline-block; content:""; width:9px; height:9px; margin-right:5px; border:1px solid var(--line); border-radius:3px }
+    .legend span:nth-child(2)::before { background:#b5e3d6; border-color:#7bc7b2 }
+    .legend span:last-child::before { background:#ffdfa3; border-color:#e5af58 }
+    #notice { padding:12px 3px 0; min-height:36px }
+    #notice.error { color:#ad3418 }
+    h3 { font-size:19px }
+    .intro { margin:3px 0 17px; color:var(--text); font-size:14px }
+    #articles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+    .article { padding:16px 18px; text-align:left; display:flex; flex-direction:column; gap:7px; border-radius:11px; font-weight:400 }
+    .article strong { display:flex; align-items:center; gap:10px; font-size:16px }
+    .article strong::before { content:""; display:inline-block; width:14px; height:14px; border-radius:50%; border:1px solid #a5b8c3 }
+    .article span { color:var(--text); font-size:14px; line-height:1.65 }
+    .article[aria-pressed=true] { background:var(--mint); border-color:var(--teal); box-shadow:inset 0 0 0 1px var(--teal); color:#005e52 }
+    .article[aria-pressed=true] strong::before { background:var(--teal); border-color:var(--teal); box-shadow:inset 0 0 0 3px white }
+    @media (max-width:980px) {
+      .layout { grid-template-columns:312px minmax(0,1fr); gap:18px }
+      .wrap { padding-inline:20px }
+      #articles { grid-template-columns:1fr }
+      #grid { gap:4px }
+      .dot { font-size:11px }
+    }
+    @media (max-width:700px) {
+      .wrap { padding-inline:14px }
+      .bar { flex-wrap:wrap; padding-block:12px; gap:12px }
+      .tools { width:100% }
+      .tools button { padding:7px 10px; flex:1 }
+      .layout { display:block; padding-block:15px 100px }
+      aside { position:static; margin-bottom:12px }
+      .question { padding:16px }
+      #query { font-size:20px; margin:12px 0; min-height:0 }
+      #choice { padding-top:8px; margin-top:12px }
+      details { padding:13px 16px; margin-top:10px }
+      .nav { position:fixed; bottom:0; inset-inline:0; background:white; border-top:1px solid var(--line); margin:0; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); z-index:1 }
+      .article { padding:13px 15px }
+      #notice { padding-top:8px }
+      .intro { margin:2px 0 10px }
+    }
+    @media (max-height:725px) { aside { position:static } }
+  </style>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <div class="brand">
+      <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
+        <rect width="42" height="42" rx="12" fill="#056e63"/>
+        <path d="M12 13 29 10 27 30 12 13 10 28 27 30" fill="none" stroke="#aff0db" stroke-width="1.7"/>
+        <g fill="white"><circle cx="12" cy="13" r="3.5"/><circle cx="29" cy="10" r="3"/><circle cx="10" cy="28" r="3"/><circle cx="27" cy="30" r="4"/></g>
+      </svg>
+      <div><h1>图论讲义复核</h1><p>厦大软工大创 · 离线评阅</p></div>
+    </div>
+    <div class="tools"><input type="file" accept=".json" hidden id="file"><button id="load">载入进度</button><button class="primary" id="save">导出进度</button></div>
+  </div></header>
+  <main class="wrap layout">
+    <aside>
+      <section class="question">
+        <div class="line"><span id="number" class="number"></span><button id="flag" class="flag" aria-pressed="false">标为存疑</button></div>
+        <h2 id="query" aria-live="polite"></h2>
+        <p class="help">请选择最能回答这条提问的一篇讲义。若没有合适材料，或多篇同样合适，请标为存疑。</p>
+        <p id="choice" aria-live="polite"></p>
+      </section>
+      <div class="nav"><button id="back">上一条</button><button class="primary" id="next">下一条</button></div>
+      <details id="navigator">
+        <summary><div class="status"><span>评阅进度</span><span id="count"></span></div><div class="track"><div id="progress"></div></div></summary>
+        <div id="grid"></div>
+        <div class="legend"><span>待选</span><span>已选</span><span>存疑</span></div>
+      </details>
+      <p id="notice" role="status">可随时导出并在本页载入，关闭前请保存进度。</p>
+    </aside>
+    <section>
+      <h3>候选讲义</h3>
+      <p class="intro">点击讲义即可选择，再次点击可取消。下列 12 篇讲义按固定顺序展示。</p>
+      <div id="articles"></div>
+    </section>
+  </main>
+  <script id="dataset" type="application/json">__BLIND_ITEMS__</script>
+  <script>
+    const byId = id => document.getElementById(id)
+    const {version, articles, questions} = JSON.parse(byId('dataset').textContent)
+    const entries = Object.keys(articles)
+    let index = 0
+    let dirty = false
+    window.addEventListener('beforeunload', event => {
+      if (dirty) {
+        event.preventDefault()
+        event.returnValue = true
+      }
+    })
+    let answers = Object.create(null)
+    const choice = () => answers[questions[index]]
+    const done = () => Object.keys(answers).length
+    const buttons = new Map()
+    const grid = []
+    byId('navigator').open = window.innerWidth > 700
+
+    function say (text, error = false) {
+      byId('notice').textContent = text
+      byId('notice').className = error ? 'error' : ''
+    }
+    function render () {
+      const selected = choice()
+      byId('number').textContent = '模拟提问 ' + String(index + 1).padStart(2, '0') + ' / ' + questions.length
+      byId('query').textContent = questions[index]
+      byId('choice').textContent = selected === '?' ? '此条存疑' : selected ? '已选《' + selected + '》' : '暂未选择'
+      byId('choice').className = selected === '?' ? 'uncertain' : selected ? '' : 'empty'
+      byId('flag').setAttribute('aria-pressed', selected === '?')
+      byId('back').disabled = index === 0
+      byId('next').textContent = index < questions.length-1 ? (selected ? '下一条' : '暂时跳过') : done() === questions.length ? '导出结果' : '找下一条待选'
+      byId('save').textContent = done() === questions.length ? '导出结果' : '导出进度'
+      byId('count').textContent = done() + ' / ' + questions.length
+      byId('progress').style.width = (done() * 100 / questions.length) + '%'
+      buttons.forEach((button, title) => button.setAttribute('aria-pressed', title === selected))
+      grid.forEach((button, i) => {
+        const current = answers[questions[i]]
+        button.className = 'dot' + (i === index ? ' current' : '') + (current === '?' ? ' flagged' : current ? ' done' : '')
+        button.setAttribute('aria-current', i === index ? 'step' : 'false')
+        button.setAttribute('aria-label', '第' + (i+1) + '条，' + (current === '?' ? '存疑' : current ? '已选' : '待选'))
+      })
+    }
+    function select (title) {
+      dirty = true
+      if (choice() === title) delete answers[questions[index]]
+      else answers[questions[index]] = title
+      render()
+      say(done() === questions.length ? '已处理全部提问，请导出结果。' : '进度只在本页保留，关闭或刷新前请先导出。')
+      if (window.innerWidth <= 700) document.querySelector('.question').scrollIntoView()
+    }
+    function show (i) {
+      index = i
+      render()
+      if (window.innerWidth <= 700) document.querySelector('.question').scrollIntoView()
+      else window.scrollTo(0,0)
+    }
+    for (const title of entries) {
+      const button = document.createElement('button')
+      button.className = 'article'
+      const heading = document.createElement('strong')
+      const content = document.createElement('span')
+      heading.textContent = title
+      content.textContent = articles[title]
+      button.append(heading,content)
+      button.onclick = () => select(title)
+      buttons.set(title,button)
+      byId('articles').append(button)
+    }
+    questions.forEach((q,i) => {
+      const button = document.createElement('button')
+      button.textContent = i+1
+      button.onclick = () => show(i)
+      grid.push(button)
+      byId('grid').append(button)
+    })
+    byId('flag').onclick = () => select('?')
+    byId('back').onclick = () => show(Math.max(0,index-1))
+    byId('next').onclick = () => {
+      if (index < questions.length-1) return show(index+1)
+      const open = questions.findIndex(q => !answers[q])
+      if (open >= 0) return show(open)
+      byId('save').click()
+    }
+    byId('save').onclick = () => {
+      const a = document.createElement('a')
+      const blob = new Blob([JSON.stringify({version, answers},null,2)],{type:'application/json'})
+      a.href = URL.createObjectURL(blob)
+      a.download = 'graph-review-' + done() + '.json'
+      a.click()
+      dirty = false
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+      say('已请求下载 ' + done() + ' 条记录。请确认文件保存在本机。')
+    }
+    byId('load').onclick = () => byId('file').click()
+    byId('file').onchange = async e => {
+      const file = e.target.files[0]
+      if (!file) return
+      e.target.value = ''
+      try {
+        if (file.size > 65536) throw Error()
+        const saved = JSON.parse(await file.text())
+        if (Object.keys(version).some(k => saved.version[k] !== version[k]) || !saved.answers ||
+            typeof saved.answers !== 'object' || Array.isArray(saved.answers) ||
+            Object.entries(saved.answers).some(([q,a]) => !questions.includes(q) || !(entries.includes(a) || a === '?'))) throw Error()
+        if (done() && !confirm('载入文件会替换本页的进度，确认载入吗？')) return
+        dirty = false
+        answers = Object.assign(Object.create(null),saved.answers)
+        show(Math.max(0,questions.findIndex(q => !answers[q])))
+        say('已载入 ' + done() + ' 条记录。')
+      } catch {
+        say('文件内容或版本不符，原进度已保留。',true)
+      }
+    }
+    render()
+  </script>
+</body>
+</html>
