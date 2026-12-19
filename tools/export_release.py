@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 from zipfile import ZipFile
 
@@ -96,6 +97,41 @@ def bundle_history(filename, base, target, directory):
         raise ValueError("Bundle head mismatch")
 
 
+def verify_app_image(filename, target):
+    """Check the Docker save metadata in the staged copy, without extracting any layers."""
+    # Docker may write manifest.json after its config. Keep only small JSON candidates.
+    configs = {}
+    manifest = None
+    with tarfile.open(filename, "r|gz") as archive:
+        for item in archive:
+            if not item.isfile() or item.size > 1024 * 1024:
+                continue
+            if item.name == "manifest.json":
+                if manifest is not None:
+                    raise ValueError("Duplicate Docker manifest")
+                manifest = json.load(archive.extractfile(item))
+            elif re.fullmatch(r"(?:blobs/sha256/[0-9a-f]{64}|[0-9a-f]{64}\.json)", item.name):
+                data = archive.extractfile(item).read()
+                if not data.startswith(b"{"):
+                    continue
+                config = json.loads(data)
+                if "architecture" in config and "os" in config:
+                    oid = hashlib.sha256(data).hexdigest()
+                    if oid != PurePosixPath(item.name).stem:
+                        raise ValueError("Docker image configuration digest mismatch")
+                    configs[item.name] = config, oid
+    if not isinstance(manifest, list) or len(manifest) != 1 or manifest[0].get("Config") not in configs:
+        raise ValueError("Provide one Docker save image for the application")
+    config, oid = configs[manifest[0]["Config"]]
+    labels = config.get("config", {}).get("Labels") or {}
+    if labels.get("org.opencontainers.image.revision") != target:
+        raise ValueError("Application image revision differs from target")
+    platform = config["os"] + "-" + config["architecture"]
+    if filename.name != f"xmuoj-app-{platform}.tar.gz":
+        raise ValueError("Application image platform differs from filename")
+    return {"id": "sha256:"+oid, "platform": platform, "revision": target, "tags": manifest[0].get("RepoTags") or []}
+
+
 def export(args):
     out = args.destination.expanduser().resolve()
     if out.exists() or out.is_relative_to(ROOT):
@@ -123,6 +159,10 @@ def export(args):
         history = git("log", "--reverse", "--format=%H%x09%s", base+".."+target)
         (stage/"commits.tsv").write_bytes(history)
         (stage/"starter-20.zip").write_bytes(git("show", target+":docs/examples/starter-20.zip"))
+        for extra in ("starter-readings.json", "starter-errors.json"):
+            name = "docs/examples/" + extra
+            if git("ls-tree", target, "--", name):
+                (stage/extra).write_bytes(git("show", target+":"+name))
         (stage/"compose.yaml").write_bytes(git("show", target+":deploy/compact/compose.yaml"))
         (stage/"init-env.py").write_bytes(git("show", target+":deploy/compact/init-env.py"))
         manifest = {"base": base, "target": target, "tree": tree, "commits": len(history.splitlines()), "files": count,
@@ -131,6 +171,8 @@ def export(args):
             if not re.fullmatch(r"xmuoj-[a-z0-9-]+\.tar\.gz", image.name) or not image.is_file() or (stage/image.name).exists():
                 raise ValueError("Supply distinct, pre-verified xmuoj-*.tar.gz Docker archives")
             shutil.copyfile(image, stage/image.name)
+            if image.name.startswith("xmuoj-app-"):
+                manifest.setdefault("application_images", {})[image.name] = verify_app_image(stage/image.name, target)
             manifest["images"].append(image.name)
         if args.readme:
             body = args.readme.read_bytes()
