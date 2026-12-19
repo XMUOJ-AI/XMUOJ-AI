@@ -22,6 +22,12 @@ if production_env:
 else:
     from .dev_settings import *
 
+# Zero preserves the per-server limit inferred from the heartbeat. A lower
+# ceiling lets a co-located judge reserve CPU for web, queue and database work.
+JUDGE_SLOTS_PER_SERVER = int(get_env("OJ_JUDGE_SLOTS_PER_SERVER", "0"))
+if JUDGE_SLOTS_PER_SERVER < 0:
+    raise ValueError("OJ_JUDGE_SLOTS_PER_SERVER must be non-negative")
+
 HTTPS_CONFIG = https_config(os.environ)
 SESSION_COOKIE_SECURE = HTTPS_CONFIG["mode"] != "off"
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE

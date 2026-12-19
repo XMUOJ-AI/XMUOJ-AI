@@ -60,9 +60,12 @@ class ChooseJudgeServer:
                     if server.status != "normal":
                         continue
                     occupied = occupied_judge_slots(server.pk)
-                    if len(occupied) >= server.cpu_core * 2:
+                    capacity = server.cpu_core * 2
+                    if settings.JUDGE_SLOTS_PER_SERVER:
+                        capacity = min(capacity, settings.JUDGE_SLOTS_PER_SERVER)
+                    if len(occupied) >= capacity:
                         continue
-                    for slot in range(1, server.cpu_core * 2 + 1):
+                    for slot in range(1, capacity + 1):
                         if slot in occupied:
                             continue
                         with connection.cursor() as cursor:

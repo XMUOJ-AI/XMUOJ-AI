@@ -82,6 +82,7 @@ oj_backend rmdir -- "$stage"
 
 ## 运行与边界
 
+- `OJ_JUDGE_SLOTS_PER_SERVER` 为每台判题机同时执行的提交上限。0 沿用心跳报告的核心数乘二，正整数只会下调此上限。使用同机判题的共享主机可先设为 1。请在全部应用和工作进程中保持相同的值。判题机已满时由队列等待，题目时限和判定规则不变。
 - `judge` 配置只用于同机判题测试及小规模试用。测试点卷在判题容器只读，判题网与数据库网分开。外置判题时移除 `--profile judge`，由运维建立受控的心跳、判题专网及测试点同步。在真实 JudgeServer 注册并完成标准解验收前，不可把只有应用的环境当成可判题系统。
 - `OJ_PROVIDER_LIMIT=0` 关闭生成。启用时须配置 `OJ_PROVIDER_URL`、`OJ_PROVIDER_NAME`、`OJ_PROVIDER_KEY`、每日请求数 `OJ_PROVIDER_LIMIT`，并检查并发、超时和配置版本。[出站规则](../../backend/agent_service/README.md)始终适用。修改私有文件后用 `oj_compose up -d --wait` 应用，单独 restart 不会重读环境变量。只允许把应用连接至获准的供应商。
 - 默认由同一任务进程分别读取判题和画像消息。判题完成后，画像更新可以先于尚未开始的判题执行。切换前请先排空旧队列。需要兼容只监听默认队列的运维配置时，在私有配置文件中设置 `OJ_SEPARATE_LEARNING_QUEUE=0`，让 Web、恢复器和工作进程同时切换。该开关不改变评分或重判规则。

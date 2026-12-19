@@ -426,6 +426,33 @@ class JudgeDispatchReliabilityTests(TransactionTestCase):
         server.refresh_from_db()
         self.assertEqual(server.task_number, 0)
 
+    def test_slot_ceiling_is_per_server_and_saturated_submissions_can_resume(self):
+        first = JudgeServer.objects.create(**server_fields("dedicated-one"))
+        second = JudgeServer.objects.create(**server_fields("dedicated-two"))
+        with self.settings(JUDGE_SLOTS_PER_SERVER=1), ChooseJudgeServer() as a, ChooseJudgeServer() as b:
+            self.assertEqual((a.pk, b.pk), (first.pk, second.pk))
+            with patch("judge.dispatcher.JudgeDispatcher._request") as send:
+                JudgeDispatcher(self.submission.pk, self.problem.pk).judge()
+            send.assert_not_called()
+            self.submission.refresh_from_db()
+            dispatch = JudgeDispatch.objects.get(submission=self.submission)
+            self.assertEqual((self.submission.result, dispatch.status, dispatch.delivered_time), (JudgeStatus.PENDING, "queued", None))
+            self.assertFalse(RatingHistory.objects.filter(submission=self.submission).exists())
+        with patch("judge.tasks.judge_task.send") as deliver:
+            self.assertEqual(process_pending_task(), 1)
+        deliver.assert_called_once_with(self.submission.pk, self.problem.pk)
+        with self.settings(JUDGE_SLOTS_PER_SERVER=1), patch("judge.dispatcher.JudgeDispatcher._request", return_value=judge_response(0)) as send:
+            JudgeDispatcher(self.submission.pk, self.problem.pk).judge()
+        send.assert_called_once()
+        self.submission.refresh_from_db()
+        self.assertEqual(self.submission.result, JudgeStatus.ACCEPTED)
+        self.assertFalse(JudgeServer.objects.exclude(task_number=0).exists())
+
+    def test_configured_ceiling_never_expands_advertised_capacity(self):
+        JudgeServer.objects.create(**dict(server_fields("small-remote"), cpu_core=1))
+        with self.settings(JUDGE_SLOTS_PER_SERVER=5), ChooseJudgeServer(), ChooseJudgeServer(), ChooseJudgeServer() as extra:
+            self.assertIsNone(extra)
+
     def test_worker_connection_close_releases_slots_without_context_cleanup(self):
         server = JudgeServer.objects.create(**server_fields("dispatch-crash"))
 
