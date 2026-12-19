@@ -121,7 +121,6 @@
         this.mode = mode
         if (this.editor) this.editor.setOption('mode', this.mode[this.language])
       })
-      if (this.editor) this.editor.focus()
     },
     methods: {
       onEditorCodeChange (newCode) {

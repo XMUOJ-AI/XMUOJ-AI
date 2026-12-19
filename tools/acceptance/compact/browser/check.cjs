@@ -154,6 +154,11 @@ async function practice (page) {
   assert.equal(result.articles.length, 3)
   await page.goto(origin + '/problem/XMUOJ-BFS')
   await page.getByText('当前未启用生成引导', { exact: false }).first().waitFor()
+  await page.locator('#submit-code .CodeMirror').waitFor()
+  const statement = await page.locator('#problem-content').boundingBox()
+  assert(statement && statement.y >= 0 && statement.y < page.viewportSize().height)
+  assert.equal(await page.locator('#submit-code :focus').count(), 0)
+  result.opened_at_statement = true
   await edit(page, mutant)
   const tag = await submit(page, '答案错误', true)
   stage = 'open self-check'
