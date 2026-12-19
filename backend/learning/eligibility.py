@@ -1,7 +1,9 @@
 """Check current recommendation prerequisites without reading any answer content."""
 import json
+import os
 from pathlib import Path
 import re
+import stat
 
 from django.conf import settings
 from django.db.models import Exists, OuterRef
@@ -42,7 +44,10 @@ def judgeable(problem):
     folder = Path(settings.TEST_CASE_DIR) / problem.test_case_id
     info = folder / "info"
     try:
-        if folder.is_symlink() or info.is_symlink() or not info.is_file() or info.stat().st_size > 8 * 1024 * 1024:
+        if not stat.S_ISDIR(folder.lstat().st_mode):
+            return False
+        header = info.lstat()
+        if not stat.S_ISREG(header.st_mode) or header.st_size > 8 * 1024 * 1024:
             return False
         manifest = json.loads(info.read_bytes())
         cases = manifest["test_cases"]
@@ -58,8 +63,9 @@ def judgeable(problem):
                 name = f"{index}.{'in' if kind == 'input' else 'out'}"
                 if score[kind+"_name"] != name or case[kind+"_name"] != name:
                     return False
-                target = folder / name
-                if target.is_symlink() or not target.is_file() or target.stat().st_size != case[kind+"_size"]:
+                # A single non-following stat checks type and size together. Do not cache across requests.
+                target = os.lstat(os.path.join(folder, name))
+                if not stat.S_ISREG(target.st_mode) or target.st_size != case[kind+"_size"]:
                     return False
         return True
     except (OSError, TypeError, ValueError, KeyError, RecursionError):
