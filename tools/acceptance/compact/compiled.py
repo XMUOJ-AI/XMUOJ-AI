@@ -281,19 +281,80 @@ int flood(int r, int c) {
 }
 
 
+SUPPLEMENT_BODIES = {
+    "COOL": """
+        int n, previous, best = 0, end = 0;
+        scanf("%d%d", &n, &previous);
+        for (int i = 2; i <= n; ++i) {
+            int now; scanf("%d", &now);
+            if (previous - now > best) {
+                end = i;
+                best = previous - now;
+            }
+            previous = now;
+        }
+        printf("%d %d\\n", best, end);
+    """,
+    "SEATS": """
+        int n, k, a[1000];
+        scanf("%d%d", &n, &k);
+        for (int i = 0; i < n; ++i) scanf("%d", &a[i]);
+        for (int i = 0; i < n; ++i)
+            printf("%d%c", a[(i+n-k%n)%n], i+1 == n ? '\\n' : ' ');
+    """,
+    "SEAL": """
+        char text[1001], expected[1000];
+        int used = 0, i = 0;
+        scanf("%1000s", text);
+        for (; text[i]; ++i) {
+            if (text[i] == '(') expected[used++] = ')';
+            else if (text[i] == '[') expected[used++] = ']';
+            else if (!used || expected[--used] != text[i]) break;
+        }
+        printf("%d\\n", text[i] || used ? i+1 : 0);
+    """,
+    "CALL": """
+        int n, k, line[31000], head = 0, tail = 0;
+        scanf("%d%d", &n, &k);
+        while (tail < n) { line[tail] = tail+1; ++tail; }
+        while (head < tail) {
+            int person = line[head++];
+            printf("%d%c", person, head == tail ? '\\n' : ' ');
+            for (int i = 0; i < k && head < tail; ++i) line[tail++] = line[head++];
+        }
+    """,
+    "WALK": """
+        int n, m, k, prev, next, invalid = 0, edge[61][61] = {{0}};
+        scanf("%d%d", &n, &m);
+        while (m--) {
+            int a, b; scanf("%d%d", &a, &b);
+            edge[a][b] = 1;
+        }
+        scanf("%d%d", &k, &prev);
+        for (int i = 1; i < k; ++i) {
+            scanf("%d", &next);
+            if (!edge[prev][next] && !invalid) invalid = i;
+            prev = next;
+        }
+        printf("%d\\n", invalid);
+    """,
+}
+
+
 def program(code, language):
+    body = (SUPPLEMENT_BODIES if code in SUPPLEMENT_BODIES else BODY)[code]
     guard = {"C": "#ifdef", "C++": "#ifndef"}[language]
     prefix = f"{guard} __cplusplus\n#error Unexpected language\n#endif\n#include <stdio.h>\n"
-    if "read_edges(" in BODY[code]:
+    if "read_edges(" in body:
         prefix += GRAPH
-    if "read_map(" in BODY[code]:
+    if "read_map(" in body:
         prefix += MAP
-    if "expand();" in BODY[code]:
+    if "expand();" in body:
         prefix += LAYERS
-    return prefix + EXTRA.get(code, "") + "int main(void) {\n" + indent(dedent(BODY[code]).strip(), "    ") + "\n    return 0;\n}\n"
+    return prefix + EXTRA.get(code, "") + "int main(void) {\n" + indent(dedent(body).strip(), "    ") + "\n    return 0;\n}\n"
 
 
-def verify(language):
+def verify(language, exercises=BODY, total=301):
     from common import api, student, wait
     from django.db import connections
     from problem.models import Problem
@@ -303,7 +364,7 @@ def verify(language):
     client = None
     try:
         result = {}
-        for i, code in enumerate(BODY):
+        for i, code in enumerate(exercises):
             # Each synthetic student starts with ten submission credits.
             if i % 10 == 0:
                 if client is not None:
@@ -322,7 +383,7 @@ def verify(language):
             assert RatingHistory.objects.filter(user=user, submission_id=sid, result=0).count() == 1
             result[code] = len(cases)
             print(language, code, "AC", file=sys.stderr, flush=True)
-        assert sum(result.values()) == 301
+        assert sum(result.values()) == total
         return result
     finally:
         if client is not None:

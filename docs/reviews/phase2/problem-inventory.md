@@ -51,3 +51,21 @@
 | XMUOJ-TRAIL | 不重访的寻宝路 | 深度优先搜索 | 1280 | 15/15 | 4/15 |
 
 复现时在根目录执行 `python tools/problem_batch/build_starter.py /tmp/starter-20.zip` 和 `python -m unittest discover -s tools/problem_batch/tests`。隔离环境使用[真实判题脚本](../../../tools/acceptance/compact/starter.py)，仅允许专用验收数据库。以上自编题属于本项目的开发样例，未取得校方发布审批。
+
+## 追加五道前置练习
+
+掌握度至少需要三道不同练习。原题库中的编程基础、数组、栈、队列与图分别只有两道，全部做对也达不到观察下限。因此保留首批基准，另提供[五题补充包](../../examples/prerequisites-5.zip)和[对应的自查问题](../../examples/prerequisites-errors.json)。正式批次编号为 `xmuoj-prerequisites-1.0.0`。三种语言与审核要求沿用上节。
+
+| 题号 | 题名 | 主知识点 | 建议初值 | 每种语言通过 | 已知错误解未通过 |
+| --- | --- | --- | ---: | ---: | ---: |
+| XMUOJ-COOL | 天台气象站 | 编程基础 | 1100 | 15/15 | 2/15 |
+| XMUOJ-SEATS | 圆桌换座 | 数组 | 1160 | 15/15 | 11/15 |
+| XMUOJ-SEAL | 封箱标签检查 | 栈 | 1210 | 15/15 | 3/15 |
+| XMUOJ-CALL | 展台叫号 | 队列 | 1200 | 15/15 | 11/15 |
+| XMUOJ-WALK | 校园单行路线 | 图的基本概念 | 1150 | 15/15 | 7/15 |
+
+[增量导入](prerequisites-seed.json)按 20、25、25 题复核，旧题主键与测试目录不变。七个主题共 25 道，376 组测试输入。三种语言的标准程序合计通过 1,128 个测试点。25 份已知错误程序全部被判为答案错误，累计在 203 个测试点得到错误输出。
+
+[七名合成学生的真实判题](prerequisites-judge.json)各选一个主知识点，先通过两个不同题目，第三题先做错再改对。每一步核对 HTTPS 复盘，七次均得到“待观察、待观察、练习中、初步掌握”。第三题改对后仍按三题统计，路径中不再推荐这三道题。模拟学生另外主动查看五条新增建议，无外部调用。
+
+复现时用 `python tools/problem_batch/build_starter.py --prerequisites /tmp/prerequisites-5.zip` 构建，再按[扩容验收](../../../tools/acceptance/compact/README.md#追加前置练习)验证。补充包解决最少题目数问题。只有三题的主题仍受题目覆盖面限制，不能据此推断学习成效。

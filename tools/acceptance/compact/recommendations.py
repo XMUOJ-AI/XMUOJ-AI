@@ -149,7 +149,11 @@ def check(topic, scenario, counts):
 
 
 def main():
-    assert Problem.objects.count() == 20
+    size = Problem.objects.count()
+    assert size in (20, 25)
+    if size == 25:
+        from expand import inventory
+        inventory()
     before = (Submission.objects.count(), AgentRun.objects.count(), ProviderAttempt.objects.count())
     counts = Counter()
     results = [check(topic, case, counts) for topic in ("demo_bfs", "demo_dfs") for case in HISTORIES]
@@ -161,6 +165,8 @@ def main():
               "in_band_per_public_unaccepted": round(counts["in_band"]/counts["with_public_unaccepted"], 4),
               "missing_per_step": round(counts["review"]/counts["steps"], 4),
               "provider_calls": 0, "cases": results}
+    if size == 25:
+        report["supplement_sha256"] = sha256((HERE/"prerequisites-5.zip").read_bytes()).hexdigest()
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

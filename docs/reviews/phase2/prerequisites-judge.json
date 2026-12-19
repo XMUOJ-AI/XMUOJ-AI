@@ -1,0 +1,101 @@
+{
+  "students": 7,
+  "python_submissions": 28,
+  "mastery": {
+    "demo_array": {
+      "third_problem": "SEATS",
+      "levels": [
+        "unknown",
+        "unknown",
+        "learning",
+        "mastered"
+      ],
+      "cases": 15,
+      "caught": 11
+    },
+    "demo_bfs": {
+      "third_problem": "COUNT",
+      "levels": [
+        "unknown",
+        "unknown",
+        "learning",
+        "mastered"
+      ],
+      "cases": 18,
+      "caught": 3
+    },
+    "demo_dfs": {
+      "third_problem": "ISLAND",
+      "levels": [
+        "unknown",
+        "unknown",
+        "learning",
+        "mastered"
+      ],
+      "cases": 16,
+      "caught": 8
+    },
+    "demo_graph": {
+      "third_problem": "WALK",
+      "levels": [
+        "unknown",
+        "unknown",
+        "learning",
+        "mastered"
+      ],
+      "cases": 15,
+      "caught": 7
+    },
+    "demo_programming_basic": {
+      "third_problem": "COOL",
+      "levels": [
+        "unknown",
+        "unknown",
+        "learning",
+        "mastered"
+      ],
+      "cases": 15,
+      "caught": 2
+    },
+    "demo_queue": {
+      "third_problem": "CALL",
+      "levels": [
+        "unknown",
+        "unknown",
+        "learning",
+        "mastered"
+      ],
+      "cases": 15,
+      "caught": 11
+    },
+    "demo_stack": {
+      "third_problem": "SEAL",
+      "levels": [
+        "unknown",
+        "unknown",
+        "learning",
+        "mastered"
+      ],
+      "cases": 15,
+      "caught": 3
+    }
+  },
+  "additional_passed_cases": {
+    "C": {
+      "COOL": 15,
+      "SEATS": 15,
+      "SEAL": 15,
+      "CALL": 15,
+      "WALK": 15
+    },
+    "C++": {
+      "COOL": 15,
+      "SEATS": 15,
+      "SEAL": 15,
+      "CALL": 15,
+      "WALK": 15
+    }
+  },
+  "explicit_local_checks": 5,
+  "provider_calls": 0
+}

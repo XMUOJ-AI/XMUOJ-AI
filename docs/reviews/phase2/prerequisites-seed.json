@@ -1,0 +1,15 @@
+{
+  "before": 20,
+  "after": 25,
+  "after_repeat": 25,
+  "legacy_bindings_unchanged": true,
+  "simulated_approvals": {
+    "demo_array": 3,
+    "demo_bfs": 5,
+    "demo_dfs": 5,
+    "demo_graph": 3,
+    "demo_programming_basic": 3,
+    "demo_queue": 3,
+    "demo_stack": 3
+  }
+}

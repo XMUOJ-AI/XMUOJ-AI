@@ -119,4 +119,5 @@ def judge():
     return {"engine": JudgeServer.objects.get().judger_version, "language": "Python3", "automatic_calls": 0, "exercises": rows}
 
 
-print(json.dumps({"seed": seed, "judge": judge}[sys.argv[1]](), indent=2))
+if __name__ == "__main__":
+    print(json.dumps({"seed": seed, "judge": judge}[sys.argv[1]](), indent=2))
