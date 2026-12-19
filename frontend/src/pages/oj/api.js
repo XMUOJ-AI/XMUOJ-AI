@@ -234,6 +234,7 @@ export default {
   },
   submitCode (data) {
     return ajax('submission', 'post', {
+      timeout: 30000,
       data
     })
   },
@@ -253,6 +254,7 @@ export default {
   },
   getSubmission (id) {
     return ajax('submission', 'get', {
+      timeout: 15000,
       params: {
         id
       }
@@ -322,6 +324,7 @@ function ajax (url, method, options) {
     axios({
       url,
       method,
+      timeout: options?.timeout,
       params,
       data
     }).then(res => {

@@ -70,13 +70,15 @@
                     @changeLang="onChangeLang"></CodeMirror>
         <Row type="flex" justify="space-between">
           <Col :span="10">
-            <div class="status" v-if="statusVisible">
+            <div class="status" v-if="statusVisible" role="status" aria-live="polite">
               <template v-if="!this.contestID || (this.contestID && OIContestRealTimePermission)">
                 <span>{{$t('m.Status')}}</span>
-                <Tag type="dot" :color="submissionStatus.color" @click="handleRoute('/status/'+submissionId)">
+                <Tag type="dot" :color="submissionStatus.color" @click="submissionId && handleRoute('/status/'+submissionId)">
                   {{$t('m.' + submissionStatus.text.replace(/ /g, "_"))}}
                 </Tag>
-                <span> [ <Icon type="arrow-left-a"></Icon> 点击左侧按钮，查看详情 ]</span>
+                <router-link v-if="submissionId" :to="'/status/' + submissionId">{{$t('m.View_this_submission')}}</router-link>
+                <p v-if="pollPaused" class="judge-note">{{$t('m.Judge_refresh_paused')}}</p>
+                <p v-else-if="submitted" class="judge-note">{{$t('m.Judge_received')}}</p>
               </template>
               <template v-else-if="this.contestID && !OIContestRealTimePermission">
                 <Alert type="success" show-icon>
@@ -108,7 +110,10 @@
                 <Input v-model="captchaCode" class="captcha-code"/>
               </div>
             </template>
-            <Button type="warning" icon="edit" :loading="submitting" @click="submitCode"
+            <Button v-if="pollPaused" type="primary" class="fl-right refresh-verdict" @click="checkSubmissionStatus(true)">
+              {{$t('m.Refresh_verdict')}}
+            </Button>
+            <Button v-else type="warning" icon="edit" :loading="submitting" @click="submitCode"
                     :disabled="problemSubmitDisabled || submitted"
                     class="fl-right">
               <span v-if="submitting">{{$t('m.Submitting')}}</span>
@@ -256,6 +261,10 @@
         theme: 'solarized',
         submissionId: '',
         submitted: false,
+        pollPaused: false,
+        refreshStatus: null,
+        submissionEpoch: 0,
+        problemEpoch: 0,
         result: {
           result: 9
         },
@@ -300,16 +309,19 @@
     methods: {
       ...mapActions(['changeDomTitle']),
       init () {
+        const page = ++this.problemEpoch
         this.$Loading.start()
         this.contestID = this.$route.params.contestID
         this.problemID = this.$route.params.problemID
         let func = this.$route.name === 'problem-details' ? 'getProblem' : 'getContestProblem'
         api[func](this.problemID, this.contestID).then(res => {
+          if (page !== this.problemEpoch) return
           this.$Loading.finish()
           let problem = res.data.data
           this.changeDomTitle({title: problem.title})
+          const epoch = this.submissionEpoch
           api.submissionExists(problem.id, this.contestID).then(res => {
-            this.submissionExists = res.data.data
+            if (page === this.problemEpoch && epoch === this.submissionEpoch) this.submissionExists = res.data.data
           })
           problem.languages = problem.languages.sort()
           this.problem = problem
@@ -328,7 +340,7 @@
             this.code = template[this.language]
           }
         }, () => {
-          this.$Loading.error()
+          if (page === this.problemEpoch) this.$Loading.error()
         })
       },
       changePie (problemData) {
@@ -395,36 +407,64 @@
           }
         })
       },
-      checkSubmissionStatus () {
-        // 使用setTimeout避免一些问题
-        if (this.refreshStatus) {
-          // 如果之前的提交状态检查还没有停止,则停止,否则将会失去timeout的引用造成无限请求
-          clearTimeout(this.refreshStatus)
+      stopSubmissionWatch () {
+        clearTimeout(this.refreshStatus)
+        this.submissionEpoch++
+        this.refreshStatus = null
+        this.pollPaused = this.submitted = this.submitting = this.statusVisible = false
+        this.submissionId = ''
+        this.result = {result: 9}
+      },
+      checkSubmissionStatus (immediate = false) {
+        if (!this.submitted || !this.submissionId || (immediate && !this.pollPaused)) return
+        clearTimeout(this.refreshStatus)
+        const id = this.submissionId
+        const epoch = ++this.submissionEpoch
+        const current = () => epoch === this.submissionEpoch && this.submissionId === id && this.submitted
+        this.pollPaused = false
+        let attempts = 0
+        // Only poll this receipt. Do not repeat a POST when a status read fails.
+        const schedule = () => {
+          if (attempts >= 24) {
+            this.pollPaused = true
+            return
+          }
+          const delay = attempts < 3 ? 2000 : attempts < 6 ? 4000 : 8000
+          this.refreshStatus = setTimeout(read, delay)
         }
-        const checkStatus = () => {
-          let id = this.submissionId
-          api.getSubmission(id).then(res => {
-            this.result = res.data.data
-            if (Object.keys(res.data.data.statistic_info).length !== 0) {
-              this.submitting = false
-              this.submitted = false
-              clearTimeout(this.refreshStatus)
-              this.init()
-            } else {
-              this.refreshStatus = setTimeout(checkStatus, 2000)
-            }
-          }, res => {
-            this.submitting = false
-            clearTimeout(this.refreshStatus)
-          })
+        const read = async () => {
+          if (!current()) return
+          attempts++
+          if (document.hidden) return schedule()
+          let row
+          try {
+            const response = await api.getSubmission(id)
+            row = response.data.data
+          } catch {
+            if (current()) this.pollPaused = true
+            return
+          }
+          if (!current()) return
+          if (!row || String(row.id) !== String(id) || !Number.isInteger(row.result) || row.result < -2 || row.result > 8) {
+            this.pollPaused = true
+            return
+          }
+          this.result = row
+          if (row.result === 6 || row.result === 7) return schedule()
+          this.submitted = false
+          this.refreshStatus = null
+          this.init()
         }
-        this.refreshStatus = setTimeout(checkStatus, 2000)
+        if (immediate) return read()
+        schedule()
       },
       submitCode () {
+        if (this.submitting || this.submitted || this.problemSubmitDisabled) return
         if (this.code.trim() === '') {
           this.$error(this.$i18n.t('m.Code_can_not_be_empty'))
           return
         }
+        const epoch = ++this.submissionEpoch
         this.submissionId = ''
         this.result = {result: 9}
         this.submitting = true
@@ -438,10 +478,12 @@
           data.captcha = this.captchaCode
         }
         const submitFunc = (data, detailsVisible) => {
-          this.statusVisible = true
+          if (epoch !== this.submissionEpoch) return
+          this.statusVisible = detailsVisible
           api.submitCode(data).then(res => {
-            this.submissionId = res.data.data && res.data.data.submission_id
-            // 定时检查状态
+            if (epoch !== this.submissionEpoch) return
+            this.submissionId = res?.data?.data?.submission_id || ''
+            this.statusVisible = true
             this.submitting = false
             this.submissionExists = true
             if (!detailsVisible) {
@@ -451,17 +493,27 @@
               })
               return
             }
+            if (!this.submissionId) {
+              this.statusVisible = false
+              this.$error(this.$i18n.t('m.Submission_unconfirmed'))
+              return
+            }
+            this.result = {result: 6}
             this.submitted = true
             this.checkSubmissionStatus()
           }, res => {
-            this.getCaptchaSrc()
-            if (res.data.data.startsWith('Captcha is required')) {
-              this.captchaRequired = true
-            } else if (res.data.data.includes('Test case not found')) {
-              this.$error('测试用例不存在，请联系管理员')
-            }
+            if (epoch !== this.submissionEpoch) return
             this.submitting = false
             this.statusVisible = false
+            const reason = res?.data?.data
+            if (typeof reason !== 'string') {
+              this.$error(this.$i18n.t('m.Submission_unconfirmed'))
+            } else if (reason.startsWith('Captcha is required')) {
+              this.captchaRequired = true
+            } else if (reason.includes('Test case not found')) {
+              this.$error('测试用例不存在，请联系管理员')
+            }
+            if (this.captchaRequired) this.getCaptchaSrc()
           })
         }
 
@@ -477,7 +529,7 @@
                 }, 1000)
               },
               onCancel: () => {
-                this.submitting = false
+                if (epoch === this.submissionEpoch) this.submitting = false
               }
             })
           } else {
@@ -506,6 +558,9 @@
       contestEnded () {
         return this.contestStatus === CONTEST_STATUS.ENDED
       },
+      studentId () {
+        return this.$store.getters.user?.id
+      },
       submissionStatus () {
         return {
           text: JUDGE_STATUS[this.result.result]['name'],
@@ -524,9 +579,12 @@
         }
       }
     },
+    beforeUnmount () {
+      this.problemEpoch++
+      this.stopSubmissionWatch()
+    },
     beforeRouteLeave (to, from, next) {
-      // 防止切换组件后仍然不断请求
-      clearInterval(this.refreshStatus)
+      this.stopSubmissionWatch()
 
       this.$store.commit(types.CHANGE_CONTEST_ITEM_VISIBLE, {menu: true})
       storage.set(buildProblemCodeKey(this.problem._id, from.params.contestID), {
@@ -537,8 +595,18 @@
       next()
     },
     watch: {
+      studentId (current, previous) {
+        this.stopSubmissionWatch()
+        if (previous) this.code = ''
+        this.submissionExists = false
+        if (this.$route.params.problemID) this.init()
+      },
       '$route' (to, from) {
-        if (to.params.problemID !== from.params.problemID || to.params.contestID !== from.params.contestID) this.init()
+        if (to.params.problemID !== from.params.problemID || to.params.contestID !== from.params.contestID) {
+          this.stopSubmissionWatch()
+          this.submissionExists = false
+          if (to.params.problemID) this.init()
+        }
       }
     }
   }
@@ -599,6 +667,11 @@
     margin-bottom: 20px;
     .status {
       float: left;
+      .judge-note {
+        margin-top: 6px;
+        color: #43576d;
+        line-height: 1.6;
+      }
       span {
         margin-right: 10px;
         margin-left: 10px;

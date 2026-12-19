@@ -2,7 +2,8 @@
   <Row type="flex" justify="space-around">
     <Col :span="20" id="status">
       <Alert :type="status.type" showIcon>
-        <span class="title">{{status.unknown ? '判题状态暂不可识别' : $t('m.' + status.statusName.replace(/ /g, "_"))}}</span>
+        <span v-if="loading" class="title">{{$t('m.Status')}}…</span>
+        <span v-else class="title">{{status.unknown ? '判题状态暂不可识别' : $t('m.' + status.statusName.replace(/ /g, "_"))}}</span>
         <span class="title" v-if="isCE">[main.c:后面的两个数字分别表示错误代码所在的“行号”和“列号”]</span>
         <template #desc><div class="content">
           <template v-if="isCE">
@@ -16,6 +17,10 @@
             <pre v-else>{{submission.statistic_info.err_info}}</pre>
             -->
             <pre>{{submission.statistic_info.err_info}}</pre>
+          </template>
+          <template v-else-if="loading || status.unknown || waiting">
+            <span v-if="waiting">{{$t('m.Judge_received')}}</span>
+            <Button v-if="!loading" type="primary" @click="getSubmission">{{$t('m.Refresh_verdict')}}</Button>
           </template>
           <template v-else>
             <span>{{$t('m.Time')}}: {{ $filters.submissionTime(submission.statistic_info.time_cost) }}</span>
@@ -145,7 +150,7 @@
         api.getSubmission(id).then(res => {
           if (sequence !== this.requestSequence || id !== this.$route.params.id || userId !== this.$store.getters.user.id) return
           this.loading = false
-          let data = res.data.data
+          let data = res?.data?.data
           if (!isObject(data) || !sameId(data.id, id)) return
           data = Object.assign({}, data, {
             code: typeof data.code === 'string' ? data.code : '',
@@ -209,6 +214,9 @@
       },
       isCE () {
         return this.submission.result === -2
+      },
+      waiting () {
+        return [6, 7].includes(this.submission.result)
       },
       isAdminRole () {
         return this.$store.getters.isAdminRole
