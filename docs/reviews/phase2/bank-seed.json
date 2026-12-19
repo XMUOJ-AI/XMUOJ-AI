@@ -11,5 +11,7 @@
     "demo_stack": 2,
     "demo_queue": 2,
     "demo_graph": 2
-  }
+  },
+  "readings": 21,
+  "new_readings_on_repeat": 0
 }

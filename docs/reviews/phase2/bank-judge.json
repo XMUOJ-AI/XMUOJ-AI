@@ -9,12 +9,12 @@
       "mutant": {
         "passed": 7,
         "verdict": "WA",
-        "elapsed_s": 0.947
+        "elapsed_s": 0.781
       },
       "reference": {
         "passed": 10,
         "verdict": "AC",
-        "elapsed_s": 0.476
+        "elapsed_s": 0.784
       }
     },
     {
@@ -23,12 +23,12 @@
       "mutant": {
         "passed": 5,
         "verdict": "WA",
-        "elapsed_s": 0.941
+        "elapsed_s": 0.786
       },
       "reference": {
         "passed": 10,
         "verdict": "AC",
-        "elapsed_s": 0.476
+        "elapsed_s": 0.783
       }
     },
     {
@@ -37,12 +37,12 @@
       "mutant": {
         "passed": 4,
         "verdict": "WA",
-        "elapsed_s": 0.771
+        "elapsed_s": 0.775
       },
       "reference": {
         "passed": 15,
         "verdict": "AC",
-        "elapsed_s": 0.317
+        "elapsed_s": 0.934
       }
     },
     {
@@ -51,12 +51,12 @@
       "mutant": {
         "passed": 5,
         "verdict": "WA",
-        "elapsed_s": 0.783
+        "elapsed_s": 0.776
       },
       "reference": {
         "passed": 15,
         "verdict": "AC",
-        "elapsed_s": 0.324
+        "elapsed_s": 0.934
       }
     },
     {
@@ -65,12 +65,12 @@
       "mutant": {
         "passed": 1,
         "verdict": "WA",
-        "elapsed_s": 0.777
+        "elapsed_s": 0.762
       },
       "reference": {
         "passed": 15,
         "verdict": "AC",
-        "elapsed_s": 0.47
+        "elapsed_s": 0.627
       }
     },
     {
@@ -79,12 +79,12 @@
       "mutant": {
         "passed": 2,
         "verdict": "WA",
-        "elapsed_s": 0.774
+        "elapsed_s": 0.771
       },
       "reference": {
         "passed": 15,
         "verdict": "AC",
-        "elapsed_s": 0.472
+        "elapsed_s": 0.627
       }
     },
     {
@@ -93,12 +93,12 @@
       "mutant": {
         "passed": 7,
         "verdict": "WA",
-        "elapsed_s": 0.479
+        "elapsed_s": 0.775
       },
       "reference": {
         "passed": 15,
         "verdict": "AC",
-        "elapsed_s": 0.469
+        "elapsed_s": 0.315
       }
     },
     {
@@ -107,12 +107,12 @@
       "mutant": {
         "passed": 6,
         "verdict": "WA",
-        "elapsed_s": 0.48
+        "elapsed_s": 0.767
       },
       "reference": {
         "passed": 14,
         "verdict": "AC",
-        "elapsed_s": 0.318
+        "elapsed_s": 0.313
       }
     },
     {
@@ -121,12 +121,12 @@
       "mutant": {
         "passed": 9,
         "verdict": "WA",
-        "elapsed_s": 0.637
+        "elapsed_s": 0.767
       },
       "reference": {
         "passed": 15,
         "verdict": "AC",
-        "elapsed_s": 0.478
+        "elapsed_s": 0.471
       }
     },
     {
@@ -135,12 +135,12 @@
       "mutant": {
         "passed": 8,
         "verdict": "WA",
-        "elapsed_s": 0.474
+        "elapsed_s": 0.775
       },
       "reference": {
         "passed": 15,
         "verdict": "AC",
-        "elapsed_s": 0.477
+        "elapsed_s": 0.474
       }
     },
     {
@@ -149,12 +149,12 @@
       "mutant": {
         "passed": 2,
         "verdict": "WA",
-        "elapsed_s": 0.474
+        "elapsed_s": 0.914
       },
       "reference": {
         "passed": 17,
         "verdict": "AC",
-        "elapsed_s": 0.325
+        "elapsed_s": 1.07
       }
     },
     {
@@ -163,12 +163,12 @@
       "mutant": {
         "passed": 9,
         "verdict": "WA",
-        "elapsed_s": 0.479
+        "elapsed_s": 0.924
       },
       "reference": {
         "passed": 17,
         "verdict": "AC",
-        "elapsed_s": 0.329
+        "elapsed_s": 1.077
       }
     },
     {
@@ -177,12 +177,12 @@
       "mutant": {
         "passed": 8,
         "verdict": "WA",
-        "elapsed_s": 0.474
+        "elapsed_s": 1.538
       },
       "reference": {
         "passed": 14,
         "verdict": "AC",
-        "elapsed_s": 0.324
+        "elapsed_s": 0.777
       }
     },
     {
@@ -191,12 +191,12 @@
       "mutant": {
         "passed": 8,
         "verdict": "WA",
-        "elapsed_s": 0.47
+        "elapsed_s": 1.374
       },
       "reference": {
         "passed": 17,
         "verdict": "AC",
-        "elapsed_s": 0.324
+        "elapsed_s": 0.928
       }
     },
     {
@@ -205,12 +205,12 @@
       "mutant": {
         "passed": 2,
         "verdict": "WA",
-        "elapsed_s": 0.471
+        "elapsed_s": 0.766
       },
       "reference": {
         "passed": 17,
         "verdict": "AC",
-        "elapsed_s": 0.637
+        "elapsed_s": 0.469
       }
     },
     {
@@ -219,12 +219,12 @@
       "mutant": {
         "passed": 15,
         "verdict": "WA",
-        "elapsed_s": 0.475
+        "elapsed_s": 0.772
       },
       "reference": {
         "passed": 18,
         "verdict": "AC",
-        "elapsed_s": 0.633
+        "elapsed_s": 0.472
       }
     },
     {
@@ -233,12 +233,12 @@
       "mutant": {
         "passed": 8,
         "verdict": "WA",
-        "elapsed_s": 0.483
+        "elapsed_s": 0.624
       },
       "reference": {
         "passed": 16,
         "verdict": "AC",
-        "elapsed_s": 0.332
+        "elapsed_s": 0.933
       }
     },
     {
@@ -247,12 +247,12 @@
       "mutant": {
         "passed": 15,
         "verdict": "WA",
-        "elapsed_s": 0.479
+        "elapsed_s": 0.626
       },
       "reference": {
         "passed": 17,
         "verdict": "AC",
-        "elapsed_s": 0.331
+        "elapsed_s": 0.933
       }
     },
     {
@@ -261,12 +261,12 @@
       "mutant": {
         "passed": 0,
         "verdict": "WA",
-        "elapsed_s": 0.644
+        "elapsed_s": 0.616
       },
       "reference": {
         "passed": 14,
         "verdict": "AC",
-        "elapsed_s": 0.481
+        "elapsed_s": 0.319
       }
     },
     {
@@ -275,12 +275,12 @@
       "mutant": {
         "passed": 11,
         "verdict": "WA",
-        "elapsed_s": 0.645
+        "elapsed_s": 0.613
       },
       "reference": {
         "passed": 15,
         "verdict": "AC",
-        "elapsed_s": 0.481
+        "elapsed_s": 0.317
       }
     }
   ]

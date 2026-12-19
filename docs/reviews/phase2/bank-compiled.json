@@ -1,0 +1,50 @@
+{
+  "automatic_calls": 0,
+  "accepted": 40,
+  "passed_cases": {
+    "C": {
+      "LIGHTS": 15,
+      "RALLY": 15,
+      "PREFIX": 15,
+      "PAINT": 15,
+      "UNDO": 15,
+      "CANCEL": 14,
+      "FERRY": 15,
+      "WINDOW": 15,
+      "DEGREE": 17,
+      "MUTUAL": 17,
+      "BFS": 10,
+      "BEACON": 17,
+      "RING": 17,
+      "COUNT": 18,
+      "DFS": 10,
+      "CYCLE": 17,
+      "TREE": 14,
+      "TRAIL": 15,
+      "GRID": 14,
+      "ISLAND": 16
+    },
+    "C++": {
+      "LIGHTS": 15,
+      "RALLY": 15,
+      "PREFIX": 15,
+      "PAINT": 15,
+      "UNDO": 15,
+      "CANCEL": 14,
+      "FERRY": 15,
+      "WINDOW": 15,
+      "DEGREE": 17,
+      "MUTUAL": 17,
+      "BFS": 10,
+      "BEACON": 17,
+      "RING": 17,
+      "COUNT": 18,
+      "DFS": 10,
+      "CYCLE": 17,
+      "TREE": 14,
+      "TRAIL": 15,
+      "GRID": 14,
+      "ISLAND": 16
+    }
+  }
+}
