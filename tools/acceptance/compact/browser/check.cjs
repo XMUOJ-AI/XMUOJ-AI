@@ -86,9 +86,29 @@ async function edit (page, source) {
 async function submit (page, expected, interruptRead = false) {
   stage = 'submit'
   const editor = page.locator('#submit-code')
+  const posts = result.submission_posts
+  let lost
+  if (interruptRead) {
+    stage = 'lose submission receipt'
+    await page.route(origin + '/api/submission', async route => {
+      const response = await route.fetch({ maxRedirects: 0, maxRetries: 0 })
+      lost = (await response.json()).data?.submission_id
+      return route.abort('internetdisconnected')
+    }, { times: 1 })
+    await editor.locator('button.ivu-btn-warning').click()
+    await editor.locator('.pending-receipt').waitFor()
+    assert(lost)
+    stage = 'recover submission receipt'
+    await page.reload()
+    await editor.locator('.pending-receipt').waitFor()
+    assert.equal(result.submission_posts, posts + 1)
+    assert((await editor.locator('button.ivu-btn-warning').innerText()).includes('重试提交'))
+  }
   const data = await post(page, '/api/submission', () => editor.locator('button.ivu-btn-warning').click())
   assert(data.submission_id)
   if (interruptRead) {
+    assert.equal(data.submission_id, lost)
+    result.recovered_original_receipt = true
     stage = 'recover verdict'
     const receipt = url => url.origin === origin && url.pathname === '/api/submission' && url.searchParams.get('id') === String(data.submission_id)
     await page.route(receipt, route => {
@@ -101,6 +121,7 @@ async function submit (page, expected, interruptRead = false) {
     const resumed = page.waitForResponse(r => r.request().method() === 'GET' && receipt(new URL(r.url())))
     await retry.click()
     assert((await resumed).ok())
+    assert.equal(result.submission_posts, posts + 2)
     result.retried_verdict_without_resubmitting = true
   }
   stage = 'judge'
@@ -211,7 +232,7 @@ async function main () {
       await practice(await login(browser, changed))
     }
     assert.equal(result.automatic_runs, 0)
-    assert.equal(result.submission_posts, result.attempts.length)
+    assert.equal(result.submission_posts, result.attempts.length + Number(mode === 'browser'))
     assert.deepEqual(result.errors, [])
   } finally {
     await browser.close()
