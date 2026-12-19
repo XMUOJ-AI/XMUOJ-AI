@@ -123,3 +123,9 @@ qa check-expansion > "$work/expanded-judge.json"
 将同一题池的 `base.json`、`readings.json`、`burst.json`、`mixed.json` 保存在同一目录。运行 `python3 tools/acceptance/compact/assess.py 目录`。程序核对固定测试时长、调用构成、完整的分段计时、每分钟计数、判题总数、自动调用、容器与整机资源，再按建议目标列出超标项。样本缺失或完整性检查失败时返回非零。性能目标为建议，超标时仍会打印报表，需另查具体记录。
 
 复现 25 题的读写压力时，从另一空库开始，依次执行 `up-base`、`seed`、`expand`、`semantic`、`base --seconds 120`、`up`、`patterns`、`readings`、`burst`、`mixed --seconds 1800`。建议从同一提交导出只读测试目录，避免过程中改动脚本、配置或样例。
+
+### 查看逐分钟曲线
+
+在根目录运行 `python3 tools/acceptance/compact/timeline.py "$work" "$work/load-review.html"`。输入为上节四份报告。页面可在断网浏览器打开。按场景或请求类型切换，查看每分钟 P95、最慢一分钟、超过建议阈值的次数、虚拟机 CPU 采样和同机判题分段。图中的分钟从各自的采样开始算起。虚拟机先开始记录，登录完成后才发出第一批业务请求。
+
+可用 `--compare-base 另一个目录/base.json` 加入同规模题池的一份独立基线。脚本会验证整段请求、判题和分钟数据，拒绝缺失或不一致的计数。只写出所需的汇总数字，不嵌入账号、日志、脚本路径或请求内容。若已有同名输出，请换用新文件名。

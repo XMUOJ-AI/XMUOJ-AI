@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>两核练习站的响应时间 · XMUOJ</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f8f9;--sheet:#fff;--ink:#142d35;--dim:#516775;--line:#d7e1e6;--sea:#006b64;--tint:#e4f2ef;--hot:#a1351a;--blue:#2a66ad}
+@media(prefers-color-scheme:dark){:root{--bg:#111b1f;--sheet:#18272c;--ink:#eef8f7;--dim:#b1c7ce;--line:#395059;--sea:#62d9be;--tint:#193d3b;--hot:#ffab8d;--blue:#91bdfa}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:980px;margin:0 auto;padding:36px 28px 60px}
+header,.row,.controls,.mini{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:22px}
+h1,h2,p,figure,dl,dd{margin:0}
+h1{font-size:clamp(24px,4vw,32px);line-height:1.35;letter-spacing:-.02em;margin:4px 0 6px}
+h2{font-size:18px;font-weight:650}
+p,small,dt{color:var(--dim);font-size:14px}
+.brand{font-size:13px;color:var(--sea);font-weight:680;letter-spacing:.12em}
+select{display:block;font:inherit;font-size:16px;color:var(--ink);border-radius:7px;border:1px solid var(--line);background:var(--sheet);padding:9px 12px;max-width:100%}
+label{color:var(--dim);font-size:14px;display:block;min-width:0;max-width:100%}
+section{background:var(--sheet);border-radius:14px;padding:24px;margin-top:20px}
+.controls{justify-content:flex-start;margin-bottom:24px}
+.controls label{display:flex;align-items:center;gap:10px}
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+dd{font-size:clamp(19px,3.6vw,29px);font-weight:650;line-height:1.4;overflow-wrap:anywhere}
+dd small{margin-left:5px;font-weight:450}
+.signal{color:var(--sea)}
+.warn{color:var(--hot)}
+svg{width:100%;display:block;overflow:visible;touch-action:pan-y}
+text{font-size:12px}
+#latency{height:213px;margin-top:10px}
+#usage{height:115px}
+.mini{margin:6px 0 20px;font-size:14px}
+#detail{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;padding:9px 12px;color:var(--ink);background:var(--tint);border-radius:6px;line-height:1.8}
+input{display:block;width:calc(100% - 49px);height:40px;margin:0 8px 0 41px;accent-color:var(--sea)}
+.unit{display:inline-block;font-size:13px;background:var(--tint);color:var(--sea);border-radius:5px;padding:3px 8px;font-weight:600}
+.sub{margin-top:24px;border-top:1px solid var(--line);padding-top:18px}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;table-layout:fixed}
+th,td{text-align:right;border-bottom:1px solid var(--line);padding:10px 4px;overflow-wrap:anywhere;vertical-align:middle}
+th:first-child,td:first-child{text-align:left}
+th{font-size:14px;font-weight:500;color:var(--dim)}
+td{font-size:15px}
+tfoot td{font-weight:650;border:0}
+.note{margin:18px 0 0}
+@media(max-width:570px){
+main{padding:22px 12px 38px}
+section{padding:17px 13px;border-radius:10px}
+.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.controls label{display:grid;grid-template-columns:40px minmax(0,1fr)}
+.controls select{width:100%;padding:9px 4px}
+dl{grid-template-columns:1fr 1fr;gap:10px}
+dl>div:last-child{grid-column:span 2;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+dl>div:last-child dd{font-size:16px}
+dd small{font-size:12px}
+td,th{font-size:13px;padding:9px 2px}
+p,dt{font-size:13px}
+#latency{height:182px}
+#detail{display:grid;grid-template-columns:1fr 1fr;gap:4px 6px;font-size:13px;padding:9px 8px}
+.mini{gap:4px}
+}
+@media print{body,section{background:none}section{break-inside:avoid}input{display:none}}
+</style>
+<main>
+<header>
+  <div><div class="brand">XMUOJ　/　部署验收</div><h1>两核练习站的响应时间</h1><p id="scope"></p></div>
+  <span class="unit">合成学生 · 本机 HTTPS</span>
+</header>
+<section>
+ <div class="controls">
+  <label>场景<select id="scenario">
+    <option value="mixed">30 人练习 · 30 分钟</option>
+    <option value="base">不含判题 · 2 分钟</option>
+  </select></label>
+  <label>请求<select id="metric">
+    <option value="ordinary">常规读取</option>
+    <option value="refresh">路径刷新</option>
+    <option value="readings">资料检索</option>
+  </select></label>
+ </div>
+ <dl>
+  <div><dt>全程 P95</dt><dd id="overall" class="signal"></dd></div>
+  <div><dt>最慢一分钟的 P95</dt><dd id="worst"></dd></div>
+  <div><dt id="thirdLabel"></dt><dd id="over"></dd></div>
+ </dl>
+ <figure>
+  <svg id="latency" role="img" aria-label="每分钟请求时间 P95，单位毫秒"></svg>
+  <figcaption class="mini"><span id="guide"></span><span id="worstTime"></span></figcaption>
+ </figure>
+ <label for="minute" id="detail" aria-live="polite"></label>
+ <input type="range" id="minute" min="1" max="30" value="1" step="1" aria-label="查看第几分钟">
+ <div class="row sub"><h2>虚拟机 CPU 忙碌占比</h2><p id="memory"></p></div>
+ <svg id="usage" role="img" aria-label="虚拟机每分钟 CPU 忙碌百分比，含准备时间"></svg>
+ <p id="offset"></p>
+</section>
+<section>
+ <h2>同时提交与错峰练习</h2>
+ <p>延迟为 P95，单位毫秒。终态写入单独计时，各段分位数不能相加。</p>
+ <table>
+  <thead><tr><th scope="col">请求阶段</th><th scope="col">60 人突发</th><th scope="col">30 人错峰</th></tr></thead>
+  <tbody id="stages"></tbody>
+  <tfoot id="end"></tfoot>
+ </table>
+ <p id="retrieval"></p>
+</section>
+<p class="note">请求按计划发起时间分组。P95 取各组耗时从小到大排列后第 95 百分位。常规读取合并题目、画像、复盘和判定查询。页面不包含校园网络、浏览器渲染或外部生成耗时。这些测试档位不能直接推算班级容量。</p>
+</main>
+<script>
+"use strict"
+const {size,ceiling,goals,reports} = __LOAD_RESULTS__
+const $ = key => document.getElementById(key)
+const fmt = value => value.toLocaleString("zh-CN",{maximumFractionDigits:2})
+const requestKeys = {ordinary:"ordinary_reads",refresh:"refresh",readings:"readings"}
+const color = key => "var(--"+key+")"
+const ns = "http://www.w3.org/2000/svg"
+const slider = $("minute")
+let rows, selected, peak
+$("scope").textContent = "2 核 · 4 GB · "+size+" 道题 · "+(ceiling ? "单机最多并行判 "+ceiling+" 份" : "判题并发由心跳决定")
+if (reports.comparison) $("scenario").add(new Option("另一组基线 · 2 分钟","comparison"))
+
+function draw(svg,values,series,limit,active) {
+ const w = svg.clientWidth, h = svg.clientHeight, cpu = svg.id === "usage"
+ if (!w) return
+ const left = 49, right = w-16, top = 15, bottom = h-26
+ const last = values.length-1, high = Math.max(...values)
+ const step = Math.pow(10,Math.floor(Math.log10(Math.max(1,high)))-1)
+ const max = cpu ? 100 : Math.max(1, Math.ceil(high*1.06/(step*2))*step*2)
+ const x = i => left+(right-left)*(i/last)
+ const y = v => bottom-(bottom-top)*v/max
+ const add = (tag,attrs,body) => {
+   const node = document.createElementNS(ns,tag)
+   for(const [k,v] of Object.entries(attrs)) node.setAttribute(k,v)
+   if(body !== undefined) node.textContent = body
+   svg.append(node)
+ }
+ const line = (x1,y1,x2,y2,c,stroke="") => add("line",{x1,y1,x2,y2,stroke:color(c),"stroke-dasharray":stroke})
+ svg.replaceChildren()
+ const ticks = cpu||w<430 ? 2 : 4
+ for(let i=0;i<=ticks;i++){
+   const v = i*max/ticks
+   add("text",{x:left-8,y:y(v)+4,"text-anchor":"end",fill:color("dim")},fmt(v)+(cpu?"%":""))
+   line(left,y(v),right,y(v),"line")
+ }
+ for(let i=0;i<=last;i++){
+   if (i && i!==last && ((i+1)%(w<480?10:5) || i<3 || last-i<3)) continue
+   add("text",{x:x(i),y:bottom+20,"text-anchor":"middle",fill:color("dim")},i+1)
+ }
+ if(limit && limit<=max) line(left,y(limit),right,y(limit),"hot","6 4")
+ const points = values.map((v,i)=>x(i)+","+y(v)).join(" ")
+ add("polyline",{points,fill:"none",stroke:color(series),"stroke-width":2.5,"stroke-linejoin":"round"})
+ if (active!==undefined){
+   line(x(active),top,x(active),bottom,"dim","2 2")
+   for (const [i,v] of values.entries()){
+     if(i===active || i===peak || (limit && v>limit)) add("circle",{cx:x(i),cy:y(v),r:i===active?5:3.3,fill:color(limit&&v>limit?"hot":series)})
+   }
+   svg.onpointerdown = e => {
+     const index = Math.round((e.clientX-svg.getBoundingClientRect().left-left)*last/(right-left))
+     slider.value = String(1+Math.max(0,Math.min(last,index)))
+     selectMinute()
+   }
+ }
+}
+function value(id,number,unit,limit) {
+ const small = document.createElement("small")
+ small.textContent = unit
+ $(id).replaceChildren(fmt(number),small)
+ $(id).classList.toggle("warn",!!limit && number>limit)
+}
+function selectMinute(){
+ const i=Number(slider.value)-1, r=rows[i]
+ const fields = ["第 "+(i+1)+" 分钟","读取 "+fmt(r.ordinary)+" ms","路径 "+fmt(r.refresh)+" ms","检索 "+fmt(r.readings)+" ms"]
+ $("detail").replaceChildren(...fields.map(text=>{const span=document.createElement("span");span.textContent=text;return span}))
+ draw($("latency"),rows.map(row=>row[selected]),"sea",goals[requestKeys[selected]],i)
+}
+function update(reset){
+ const d=reports[$("scenario").value]
+ selected=$("metric").value
+ const k=requestKeys[selected], threshold=goals[k]
+ rows=d.minutes
+ const values=rows.map(row=>row[selected])
+ peak=values.indexOf(Math.max(...values))
+ slider.max=String(values.length)
+ if (reset) slider.value=String(peak+1)
+ value("overall",d.p95[k],"ms",threshold)
+ value("worst",values[peak],"ms",threshold)
+ $("worstTime").textContent="最高值在第 "+(peak+1)+" 分钟"
+ if(threshold){
+   const total=field=>rows.reduce((s,r)=>s+r[field],0)
+   const over=total(selected==="ordinary"?"ordinary_over_500ms":"refresh_over_1s")
+   $("thirdLabel").textContent="超过 "+fmt(threshold)+" ms 的请求"
+   value("over",over,"/ "+fmt(total("n_"+selected))+" 次")
+   $("guide").textContent="每分钟 P95（毫秒） · 建议上限 "+fmt(threshold)+" ms"
+ }else{
+   $("thirdLabel").textContent="检索请求"
+   value("over",d.readingCount,"次")
+   $("guide").textContent="每分钟 P95（毫秒） · 错峰请求"
+ }
+ selectMinute()
+ $("memory").textContent="整机内存采样峰值 "+fmt(d.peak)+" MiB"
+ draw($("usage"),d.cpu,"blue")
+ $("offset").textContent="横轴为分钟。CPU 从启动测量进程开始计时，包含登录准备的 "+fmt(d.setup)+" 秒。请求曲线从会话就绪后开始，两图的第一个采样窗口有时间差。"
+}
+function stage(parent,label,data){
+ const row = $(parent).insertRow()
+ const title=document.createElement("th")
+ title.scope="row"
+ title.textContent=label
+ row.append(title)
+ for (const key of ["burst","mixed"]){
+   const d=reports[key], cell=row.insertCell()
+   cell.textContent=fmt(data?d.p95[data]:d.submitted)
+   if(d.exceeded.includes(data)){cell.className="warn";cell.append(" ↑")}
+ }
+}
+stage("stages","提交次数")
+for(const [label,id] of [["常规读取","ordinary_reads"],["路径刷新","refresh"],["等待判题","submit_to_judging"],["判题执行","judging_to_verdict_statement"],["终态写入","terminal_write_to_commit"],["更新画像","commit_to_profile"]])stage("stages",label,id)
+stage("end","提交至画像","submit_to_profile")
+$("retrieval").textContent="另有四会话同时查询同一条资料，合计 "+reports.readings.requests+" 次，P95 为 "+fmt(reports.readings.p95.readings)+" 毫秒。"
+$("metric").onchange=$("scenario").onchange=()=>update(true)
+slider.oninput=selectMinute
+update(true)
+new ResizeObserver(()=>update(false)).observe($("latency"))
+</script>
+</html>
