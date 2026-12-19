@@ -20,7 +20,6 @@ from learning.models import ProblemKnowledgeRating, LearningSubmissionEvent, Rat
 from agent_service.models import AgentRun, ProviderAttempt
 from problem.models import Problem
 from problem_import.models import ExternalProblemBinding
-from rag.services import ingest_document
 from submission.models import Submission
 
 
@@ -67,11 +66,14 @@ def seed():
             demo.review(users, "problem_mapping", mapping, True)
             ProblemKnowledgeRating.objects.update_or_create(problem=problem, knowledge_point=point,
                                                            defaults={"source": "manual", "rating": row["initial_problem_rating"]})
-            ingest_document(author, {"title": point.name+"复习要点", "source_type": "lecture", "source_id": "starter-"+topic,
-                                     "content": point.description, "metadata": {"knowledge_id": point.pk}, "status": "active"})
+        for commit_notes, expected in ((False, 21), (True, 21), (True, 0)):
+            out = StringIO()
+            call_command("import_readings", str(HERE/"starter-readings.json"), actor=author.pk, commit=commit_notes, stdout=out)
+            assert json.loads(out.getvalue())["new"] == expected
     assert ProblemKnowledge.objects.filter(review_status="approved", role="primary").count() == 20
     assert counts["demo_bfs"] == counts["demo_dfs"] == 5
-    return {"initial": 2, "after_upgrade": 20, "after_repeat": 20, "unchanged_legacy_bindings": True, "simulated_approvals": dict(counts)}
+    return {"initial": 2, "after_upgrade": 20, "after_repeat": 20, "unchanged_legacy_bindings": True, "simulated_approvals": dict(counts),
+            "readings": 21, "new_readings_on_repeat": 0}
 
 
 def verify(code):

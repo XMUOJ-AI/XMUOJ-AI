@@ -1,8 +1,8 @@
 # RAG 资料入库与检索
 
-默认 `RAG_RETRIEVAL_BACKEND=postgres` 使用实际 PostgreSQL 全文检索和中文子串匹配，返回 `postgres-fts-lexical-v1`。它不产生或伪装向量相似度。资料只由本地管理命令入库；学生端通过 Agent 的受控检索工具读取。
+默认 `RAG_RETRIEVAL_BACKEND=postgres` 使用实际 PostgreSQL 全文检索和中文子串匹配，返回 `postgres-fts-lexical-v1`。它不产生或伪装向量相似度。资料通过管理命令入库。学生在知识点页提交查询即可检索，复盘直接读取当前可见的知识点资料。两条路径都不需要生成模型。
 
-PostgreSQL 迁移 `rag.0002_lexical_search_indexes` 为 `to_tsvector('simple', COALESCE(content, ''))` 和 `UPPER(content)` 建立匹配查询表达式的 GIN 索引。后者使用 PostgreSQL 自带 `pg_trgm` 扩展；迁移账号须具备在该数据库创建此扩展的权限，或由数据库管理员预先安装。项目启用标准 `django.contrib.postgres` AppConfig，以正确生成 Django 3.2 的 OpClass 表达式索引。索引建立会锁住写入；已有大语料的部署需安排维护窗口，并预留索引空间。
+PostgreSQL 迁移 `rag.0002_lexical_search_indexes` 为 `to_tsvector('simple', COALESCE(content, ''))` 和 `UPPER(content)` 建立匹配查询表达式的 GIN 索引。后者使用 PostgreSQL 自带 `pg_trgm` 扩展；迁移账号须具备在该数据库创建此扩展的权限，或由数据库管理员预先安装。项目启用标准 `django.contrib.postgres` AppConfig，以正确生成 OpClass 表达式索引。索引建立会锁住写入；已有大语料的部署需安排维护窗口，并预留索引空间。
 
 查询分别取得全文匹配和字面子串匹配的候选 ID，用 `UNION` 去重，再统一按原 `ts_rank` 降序、chunk UUID 升序取前五条；标题相同不会合并资料。英文多词仍使用 `plainto_tsquery(simple)` 的全部词匹配，子串分支仍忽略大小写并将 `%`、`_`、反斜线视作字面字符。两条分支及最终结果均保留当前资料范围、状态、知识点和题目可见性过滤；检索 API 和版本标识不变。
 
@@ -40,6 +40,18 @@ python manage.py rebuild_rag_index --document DOCUMENT_UUID --create-collection
 检索同时限制 collection、embedding 模型/版本、知识点/题目和学生范围；每条返回结果再经过 PostgreSQL 当前状态、权限、题目可见性和 content_hash 检查。资料禁用或题目隐藏即时停止返回，即使外部向量尚未清理。运行重建命令可清除 disabled 资料的向量。
 
 `python manage.py test rag --settings=oj.settings` 覆盖真实 PostgreSQL 查询和本地 HTTP 协议夹具。HTTP 夹具验证超时、重试、索引恢复、幂等和恶意响应；它不代表已连接部署环境中的 Embedding/Milvus 服务。Milvus 请求结构按 [REST v2 集合创建](https://milvus.io/api-reference/restful/v2.6.x/v2/Collection%20%28v2%29/Create.md) 与 [向量检索](https://milvus.io/api-reference/restful/v2.6.x/v2/Vector%20%28v2%29/Search.md) 定义实现。
+
+## 导入原创复习资料
+
+[21 篇短讲义](../../docs/examples/starter-readings.json)按七个知识点各列三篇，含小例子和自查问题。文件用演示库的知识点编码。教师在正式发布前需要核对内容，将副本中的 `knowledge_code` 映射到实际启用的编码，保持每篇的 `id` 唯一且稳定。以下命令在 backend 目录运行，`admin_id` 是有效超级管理员的整数编号。
+
+```sh
+python manage.py import_readings ../docs/examples/starter-readings.json --actor "$admin_id"
+# 确认资料已经审核、可向学生开放后执行
+python manage.py import_readings ../docs/examples/starter-readings.json --actor "$admin_id" --commit
+```
+
+首条命令执行校验并回滚。第二条在同一事务中将新资料作为学生可见的讲义发布，来源编号为 `reading-` 加文件中的 `id`。重复执行会跳过完全一致的现有资料。已有资料只要发生撤权、换绑或编辑，整批都会停止。需要更新时请复核单篇后使用 `ingest_rag`。可先用关键词检索，随后按下文补齐向量。
 
 ## 小内存部署使用 pgvector
 
