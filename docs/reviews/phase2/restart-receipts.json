@@ -1,0 +1,10 @@
+{
+  "keyed_attempts": 425,
+  "from_load": 420,
+  "from_browser": 5,
+  "matching_grades": 425,
+  "unique_receipts": 425,
+  "processed_after_restart": 425,
+  "capture_attempts": 5,
+  "generation": "disabled"
+}
