@@ -35,6 +35,21 @@ stage() {
 run() {
     full exec -T -u 900:903 -e XMUOJ_ACCEPTANCE=compact -e PYTHONPATH=/tmp/qa:/app backend python -u "/tmp/qa/$1.py" "${@:2}"
 }
+local_port() {
+    full config --format json | python3 -c '
+import json, sys
+ports = json.load(sys.stdin)["services"]["backend"]["ports"]
+if len(ports) != 1 or ports[0]["host_ip"] != "127.0.0.1" or ports[0]["target"] != 1443:
+    raise SystemExit("Browser tests and walkthrough require a loopback port")
+print(int(ports[0]["published"]))'
+}
+browser_check() {
+    local port
+    port=$(local_port)
+    node -e "require('./$qa/browser/node_modules/playwright')"
+    # No account, session or solution is written to a file. Only the final audit emits results.
+    run browser_fixture prepare "$1" | node "$qa/browser/check.cjs" "$port" | run browser_fixture verify "$1"
+}
 load_vectors() {
     : "${MODEL_DIR:?Specify the private BGE model directory}"
     local dir
@@ -57,12 +72,7 @@ case "$action" in
     compiled|patterns|recommendations) stage; run "$action" ;;
     walkthrough)
         stage
-        port=$(full config --format json | python3 -c '
-import json, sys
-ports = json.load(sys.stdin)["services"]["backend"]["ports"]
-if len(ports) != 1 or ports[0]["host_ip"] != "127.0.0.1" or ports[0]["target"] != 1443:
-    raise SystemExit("The walkthrough is loopback only")
-print(int(ports[0]["published"]))')
+        port=$(local_port)
         account="$(dirname "$private")/$project.student.txt"
         python3 - "$account" <<'PYTHON'
 import os, pathlib, secrets, stat, sys
@@ -99,13 +109,14 @@ PYTHON
             python3 "$qa/vm_measure.py" "$project" "$action" "$@"
         fi
         ;;
-    capture)
+    browser) stage; browser_check browser ;;
+    capture|reminder)
         # Exit with generation disabled even on an assertion failure. No model endpoint outside loopback.
         restore() { full up -d --wait --wait-timeout 210 >&2; }
         trap restore EXIT
         full -f "$qa/capture.yaml" up -d --wait --wait-timeout 210 >&2
         stage
-        run functional capture
+        if [[ "$action" == capture ]]; then run functional capture; else browser_check reminder; fi
         ;;
     recover)
         full stop --timeout 45 >&2
@@ -113,5 +124,5 @@ PYTHON
         stage
         run functional recover
         ;;
-    *) echo 'Actions: up-base, seed, semantic, walkthrough, base, up, judge, compiled, patterns, recommendations, readings, burst, mixed, capture, recover, vectors, status, stop' >&2; exit 1 ;;
+    *) echo 'Actions: up-base, seed, semantic, walkthrough, base, up, judge, compiled, patterns, recommendations, readings, burst, mixed, browser, reminder, capture, recover, vectors, status, stop' >&2; exit 1 ;;
 esac

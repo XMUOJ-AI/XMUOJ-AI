@@ -1,0 +1,17 @@
+{
+  "logins": [
+    32
+  ],
+  "attempts": [
+    "答案错误",
+    "答案错误",
+    "答案错误"
+  ],
+  "automatic_runs": 0,
+  "rule_requests": 0,
+  "errors": [],
+  "dismissed_after_three": true,
+  "waited_until_available": true,
+  "empty_explanation_disabled": true,
+  "provider_calls": 0
+}

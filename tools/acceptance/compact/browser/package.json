@@ -1,0 +1,7 @@
+{
+  "name": "xmuoj-private-browser-acceptance",
+  "private": true,
+  "version": "1.0.0",
+  "engines": {"node": "24.x"},
+  "dependencies": {"playwright": "1.66.1"}
+}
