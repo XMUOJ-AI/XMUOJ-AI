@@ -1,0 +1,47 @@
+[
+  {
+    "code": "starter_cool_wa",
+    "problem_id": "XMUOJ-COOL",
+    "verdict": "WA",
+    "cause_short": "相同降幅出现多次时可能保留了较晚的记录",
+    "fix_direction": "用四次气温记录构造两段同样大的降温，记下每段的结束序号。第二次看到相同幅度时，题目希望保留哪个序号？再试试气温始终不变的情况。",
+    "retrieval_text": "temp temps gap best drop when",
+    "priority": 10
+  },
+  {
+    "code": "starter_seats_wa",
+    "problem_id": "XMUOJ-SEATS",
+    "verdict": "WA",
+    "cause_short": "名牌的移动方向和在新座位找原名牌的方向可能混在了一起",
+    "fix_direction": "画三个座位，只移动一步。在图上分别指出第一张名牌的新位置，以及第一个座位上现在是哪张名牌。你正在算其中哪一个问题？",
+    "retrieval_text": "badge badges seats position rotate",
+    "priority": 10
+  },
+  {
+    "code": "starter_seal_wa",
+    "problem_id": "XMUOJ-SEAL",
+    "verdict": "WA",
+    "cause_short": "只核对数量可能忽略包装的嵌套次序",
+    "fix_direction": "先打开圆形包装，再打开方形包装。两者都还没有封口时，哪一种包装应该先封？比较两张各有两个打开和两个封口符号的不同标签。",
+    "retrieval_text": "stack match top pop brackets",
+    "priority": 10
+  },
+  {
+    "code": "starter_call_wa",
+    "problem_id": "XMUOJ-CALL",
+    "verdict": "WA",
+    "cause_short": "轮换时可能把队尾的人移到了队首",
+    "fix_direction": "让四个人排成一队，每轮移动一次。第一人离开后，在纸上写下移动前后的两行队列。第二轮请走谁？只有两个人排队的例子能暴露方向错误吗？",
+    "retrieval_text": "queue deque popleft rotate front",
+    "priority": 10
+  },
+  {
+    "code": "starter_walk_wa",
+    "problem_id": "XMUOJ-WALK",
+    "verdict": "WA",
+    "cause_short": "单向通道可能被当成双向通道",
+    "fix_direction": "只画两个地点和一个箭头，试着分别按两个方向参观。再把路线缩短成一个地点，检查此时到底有几段需要验证。",
+    "retrieval_text": "edge edges path graph adjacency",
+    "priority": 10
+  }
+]
