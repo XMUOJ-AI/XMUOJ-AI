@@ -1,5 +1,5 @@
 <template>
-  <section v-if="!mockEnabled" class="learning-feedback"><h2>学习反馈</h2><p>近期学习复盘尚未开放。你可以查看学习路径，或在自己的提交详情中生成本次代码解读。</p><router-link :to="{ name: 'user-home', query: { tab: 'learning-path' } }">查看学习路径 →</router-link></section>
+  <LiveLearningFeedback v-if="!mockEnabled" />
   <section v-else class="learning-feedback" aria-label="学习反馈" aria-live="polite">
     <div v-if="mockEnabled" class="mock-controls">
       <label for="feedback-scenario">Mock 场景：</label>
@@ -71,11 +71,13 @@
   </section>
 </template>
 <script>
+  import LiveLearningFeedback from './LiveLearningFeedback.vue'
   import api from './learningFeedbackApi'
   import time from '@/utils/time'
   import { id, normalizeSummary, normalizeFeedback, assessmentLabel, errorFeedback } from './learningFeedbackData'
 
   export default {
+    components: { LiveLearningFeedback },
     data () {
       return {
         summary: null,

@@ -99,12 +99,55 @@ test('analysis excludes other users and ongoing judging', () => {
   expect(logic(LiveAnalysis, { submission: { id: 's1', user_id: 2, result: 0 } }).state).toBe('forbidden')
   expect(logic(LiveAnalysis, { submission: { id: 's1', user_id: 1, result: 6 } }).state).toBe('pending'); expect(transport).not.toHaveBeenCalled()
 })
-test('production wrappers avoid prototype calls and feedback explains unavailable scope', async () => {
+const review = { user_id: 1, attempts: 2, accepted: 1, version: 'a'.repeat(64), model_available: true,
+  topics: [{ code: 'bfs', name: '广度优先搜索', attempts: 2, accepted: 1, problems: 1, advice: '再试一道题', source: { title: '队列', excerpt: '先观察队列中每个节点的距离。' } }] }
+function mountReview (ctx) {
+  return mount(Feedback, { global: { mocks: { $store: ctx.store, $route: ctx.route }, stubs: {
+    RouterLink: { template: '<a><slot /></a>' }, Button: { template: '<button><slot /></button>' }
+  } } })
+}
+test('live review uses only personal records until an explicit generation request', async () => {
   logic(PrototypePath, {}); logic(PrototypeGuidance, { problemId: '1002' }); logic(PrototypeAnalysis, { submission: { id: 's1', user_id: 1, result: 0 } })
-  const ctx = context(); const wrapper = mount(Feedback, { global: { mocks: { $store: ctx.store, $route: ctx.route }, stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
-  await flushPromises(); expect(wrapper.text()).toContain('近期学习复盘尚未开放'); expect(transport).not.toHaveBeenCalled(); wrapper.unmount()
+  transport.mockResolvedValueOnce(reply(review))
+  const wrapper = mountReview(context())
+  await flushPromises()
+  expect(wrapper.text()).toContain('广度优先搜索')
+  expect(wrapper.text()).toContain(review.topics[0].source.excerpt)
+  expect(transport).toHaveBeenCalledTimes(1)
+  expect(transport.mock.calls[0][0]).toMatchObject({ method: 'get', url: 'learning/review' })
+  const output = { overview: '学习回顾', quote: '队列中每个节点的距离', next_action: '画出每一层', contains_full_solution: false }
+  transport.mockResolvedValueOnce(reply(run('succeeded', { service_type: 'learning_review', result: output })))
+  await wrapper.find('.agent-run button').trigger('click'); await flushPromises()
+  expect(transport.mock.calls[1][0].data).toEqual({ service_type: 'learning_review', knowledge_code: 'bfs', review_version: review.version, options: { language: 'zh-CN', detail_level: 'normal' } })
+  expect(wrapper.text()).toContain(output.next_action)
+  transport.mockResolvedValueOnce(reply({ run_id: 'run-1', rating: 'helpful' }))
+  await wrapper.find('.rating button').trigger('click'); await flushPromises()
+  expect(transport.mock.calls[2][0]).toMatchObject({ method: 'post', url: 'agent/v1/runs/run-1/feedback', data: { rating: 'helpful' } })
+  expect(wrapper.text()).toContain('评价已保存')
+  wrapper.unmount()
 })
-
+test('account changes reject late or mismatched reviews and clear results on logout', async () => {
+  const pending = deferred(); const ctx = context()
+  transport.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(reply(review))
+  const wrapper = mountReview(ctx)
+  ctx.store.getters.user.id = 2; await flushPromises()
+  pending.resolve(reply(review)); await flushPromises()
+  expect(wrapper.text()).not.toContain('广度优先搜索')
+  expect(wrapper.text()).toContain('账号不符')
+  ctx.store.getters.user.id = null; await flushPromises()
+  expect(wrapper.text()).toContain('登录后')
+  expect(transport).toHaveBeenCalledTimes(2)
+  wrapper.unmount()
+})
+test('no reading or provider still shows advice without a model action', async () => {
+  for (const data of [{ ...review, model_available: false }, { ...review, topics: [{ ...review.topics[0], source: null }] }]) {
+    transport.mockResolvedValueOnce(reply(data))
+    const wrapper = mountReview(context()); await flushPromises()
+    expect(wrapper.text()).toContain('再试一道题')
+    expect(wrapper.find('.agent-run').exists()).toBe(false)
+    wrapper.unmount()
+  }
+})
 test('targeted practice waits for confirmation before changing the active path', async () => {
   transport.mockResolvedValue(reply(path))
   const ctx = context(); ctx.route.query = { target: 'bfs', tab: 'learning-path' }

@@ -8,7 +8,7 @@
         <p>已使用 {{ conversation.hint_level }} / {{ conversation.max_hint_level }} 级提示。</p>
         <p v-if="seconds > 0">请先独立思考，预计 {{ seconds }} 秒后可申请提示；实际可用时间由服务端确认。</p>
         <p v-if="conversation.hint_level >= conversation.max_hint_level">已达到本题提示上限，请结合已有引导继续独立练习。</p>
-        <div v-for="(item, index) in history" :key="index" class="message"><p>我的思考：{{ item.thought }}</p><strong>第 {{ item.result.hint_level }} 级引导 · {{ item.result.focus }}</strong><p>{{ item.result.question }}</p></div>
+        <div v-for="(item, index) in history" :key="index" class="message"><p>我的思考：{{ item.thought }}</p><strong>第 {{ item.result.hint_level }} 级引导 · {{ item.result.focus }}</strong><p>{{ item.result.question }}</p><AgentRating :run-id="item.runId" /></div>
         <form @submit.prevent>
           <label for="live-guidance-thought">描述你的理解、已尝试的思路和卡点</label>
           <textarea id="live-guidance-thought" v-model="thought" rows="3" maxlength="4000" :disabled="pending || busy || loading || exhausted" />
@@ -21,10 +21,11 @@
   </section>
 </template>
 <script>
+  import AgentRating from '@oj/components/AgentRating.vue'
   import AgentRun from '@oj/components/AgentRun.vue'
   import { startConversation, errorText } from '@/api/agent'
   export default {
-    components: { AgentRun },
+    components: { AgentRun, AgentRating },
     props: { problemId: { type: [String, Number], default: null }, contestId: { type: [String, Number], default: null } },
     data () { return { conversation: null, loading: false, busy: false, pending: false, thought: '', history: [], error: '', sequence: 0, alive: true, now: Date.now(), timer: null } },
     computed: {
@@ -55,7 +56,7 @@
         } catch (error) { if (current()) { this.conversation = null; this.error = errorText(error) } }
         finally { if (current()) this.loading = false }
       },
-      acceptHint (result) { this.history.push({ thought: this.thought, result }); this.thought = ''; this.pending = false; this.load() }
+      acceptHint (result, runId) { this.history.push({ thought: this.thought, result, runId }); this.thought = ''; this.pending = false; this.load() }
     }
   }
 </script>

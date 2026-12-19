@@ -40,6 +40,8 @@ export function validateResult (service, result, request) {
       !result.sections.every(x => x && text(x.title) && text(x.explanation) && texts(x.code_refs)) ||
       !result.complexity || !text(result.complexity.time) || !text(result.complexity.space) ||
       !texts(result.complexity.assumptions) || !texts(result.improvement_directions)) invalid()
+  } else if (service === 'learning_review') {
+    if (!text(result.overview) || !text(result.quote) || !text(result.next_action)) invalid()
   } else if (service === 'socratic_hint') {
     if (!text(result.question) || !text(result.focus) || !Number.isInteger(result.hint_level) || result.hint_level < 1 || result.hint_level > 3) invalid()
   } else if (service === 'learning_path_explanation') {

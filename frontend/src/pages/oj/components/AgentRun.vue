@@ -14,7 +14,12 @@
       <template v-else-if="request.service_type === 'learning_path_explanation'">
         <p>{{ result.overview }}</p><ol><li v-for="item in result.steps" :key="item.order">{{ item.knowledge_code }}：{{ item.reason }}</li></ol><p>{{ result.next_action }}</p>
       </template>
+      <template v-else-if="request.service_type === 'learning_review'">
+        <h4>AI 复习建议</h4><p>{{ result.overview }}</p>
+        <p class="notice">资料原文「{{ result.quote }}」</p><p>{{ result.next_action }}</p>
+      </template>
       <template v-else><p>{{ result.focus }}</p><p>{{ result.question }}</p></template>
+      <AgentRating v-if="request.service_type !== 'socratic_hint'" :run-id="attempt.runId" />
     </template>
     <Button v-if="!result" type="primary" :loading="busy" :disabled="disabled || busy" @click="generate">{{ attempt.runId ? '继续查看' : error ? '重试本次请求' : label }}</Button>
     <Button v-if="error && !busy && attempt.key" type="text" @click="reset">放弃本次等待</Button>
@@ -22,8 +27,10 @@
   </section>
 </template>
 <script>
+  import AgentRating from './AgentRating.vue'
   import { runAgent, errorText } from '@/api/agent'
   export default {
+    components: { AgentRating },
     props: { request: { type: Object, required: true }, disabled: Boolean, label: { type: String, default: '生成解释' } },
     emits: ['busy', 'pending', 'succeeded'],
     data () { return { attempt: {}, busy: false, error: '', result: null, status: '', sequence: 0, alive: true } },
@@ -43,7 +50,7 @@
           if (!current()) return
           this.result = run.result
           this.$emit('pending', false)
-          this.$emit('succeeded', run.result)
+          this.$emit('succeeded', run.result, run.run_id)
         } catch (error) {
           if (!current()) return
           this.error = errorText(error)
