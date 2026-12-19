@@ -17,6 +17,56 @@ tags:
 security:
   - sessionCookie: []
 paths:
+  /learning/readings:
+    post:
+      tags: [Student Learning]
+      summary: 在主动选择的知识点内查找可见的学习材料，不创建生成任务
+      operationId: searchVisibleReadings
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [knowledge_code, query]
+              properties:
+                knowledge_code: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}
+                query: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: 同标签回退只表示关联资料
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error, data, request_id]
+                properties:
+                  error: {type: string, nullable: true}
+                  request_id: {type: string}
+                  data:
+                    type: object
+                    required: [method, articles]
+                    properties:
+                      method: {type: string, enum: [keyword, semantic, topic]}
+                      articles:
+                        type: array
+                        maxItems: 5
+                        items:
+                          type: object
+                          required: [chunk_id, title, excerpt]
+                          properties:
+                            chunk_id: {type: string, format: uuid}
+                            title: {type: string}
+                            excerpt: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: 知识点不存在或已停用}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /learning/review:
     get:
       tags: [Student Learning]

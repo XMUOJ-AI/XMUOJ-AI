@@ -48,6 +48,33 @@ class LearningFixture:
 
 @override_settings(LEARNING_REFRESH_INTERVAL=0)
 class LearningAPITests(LearningFixture, TestCase):
+    @override_settings(RAG_RETRIEVAL_BACKEND="postgres")
+    def test_readings_exclude_inaccessible_material_and_never_start_generation(self):
+        from rag.services import ingest_document
+        from agent_service.models import AgentRun
+        path = "/api/learning/readings"
+        data = {"knowledge_code": self.point.code, "query": "按层访问"}
+        for scope in ("student", "teacher"):
+            ingest_document(self.author, {"title": scope, "source_type": "lecture", "source_id": scope, "status": "active",
+                                          "access_scope": scope, "metadata": {"knowledge_id": self.point.pk}, "content": "按层访问图的顶点。"})
+        with patch("agent_service.provider.post_json") as model:
+            result = self.client.post(path, data, content_type="application/json")
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual([item["title"] for item in result.json()["data"]["articles"]], ["student"])
+            self.assertEqual(result["Cache-Control"], "private, no-store")
+            for bad in (dict(data, user_id=1), dict(data, query=" "), dict(data, query="测"*501), dict(data, query=1)):
+                self.assertEqual(self.client.post(path, bad, content_type="application/json").status_code, 400)
+            self.point.status = "deprecated"
+            self.point.save()
+            self.assertEqual(self.client.post(path, data, content_type="application/json").status_code, 404)
+            csrf = Client(enforce_csrf_checks=True)
+            csrf.force_login(self.student)
+            self.assertEqual(csrf.post(path, data, content_type="application/json").status_code, 403)
+            self.client.logout()
+            self.assertEqual(self.client.post(path, data, content_type="application/json").status_code, 401)
+            self.assertFalse(AgentRun.objects.exists())
+            model.assert_not_called()
+
     def test_empty_profile_and_no_path(self):
         data = self.call("get", "learning/profile")["data"]
         self.assertEqual(data["knowledge_states"], [])

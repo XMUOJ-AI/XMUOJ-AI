@@ -13,6 +13,7 @@
           <div v-if="point.aliases.length" class="aliases">别名：{{ point.aliases.join('、') }}</div>
           <router-link :to="{ name: 'knowledge-graph', query: { root_code: point.code } }">在完整图谱中查看 →</router-link>
         </header>
+        <KnowledgeReadings v-if="isAuthenticated" :key="point.code" :point="point" />
         <div class="sections">
           <section v-for="section in sections" :key="section.key" class="card" :class="{ problems: section.key === 'related_problems' }" :aria-busy="collections[section.key].loading">
             <h2>{{ section.title }}（{{ collections[section.key].total }}）</h2>
@@ -35,9 +36,10 @@
   import { mapGetters } from 'vuex'
   import { getKnowledgeCollection, loadKnowledgeDetail } from './knowledgeApi'
   import { categoryLabel, errorMessage } from './knowledgeData'
+  import KnowledgeReadings from './KnowledgeReadings.vue'
   import NotFound from '../general/404.vue'
   export default {
-    components: { NotFound },
+    components: { NotFound, KnowledgeReadings },
     data () {
       return {
         point: null, collections: {}, loading: false, error: '', notFound: false, request: 0, alive: true,

@@ -2,6 +2,10 @@ import re
 from urllib.parse import unquote_to_bytes
 
 from rest_framework import serializers
+from rest_framework.parsers import JSONParser
+from rest_framework.throttling import UserRateThrottle
+from knowledge.models import KnowledgePoint
+from rag.services import search
 from agent_service.policy import available
 from utils.contract_api import ContractAPIView, ContractSerializer, idempotency_key
 from . import services
@@ -103,3 +107,28 @@ class ClassStatsAPI(ContractAPIView):
         data = validate(ClassQuery, query_data(request))
         return self.success(services.class_stats(request.user, data["class_id"],
                             audit_reason(request), self.request_id))
+
+
+class ReadingsThrottle(UserRateThrottle):
+    scope = "readings"
+    rate = "60/min"
+
+
+class ReadingsAPI(ContractAPIView):
+    """Same-origin, session-only. A query is not persisted, logged in URLs or sent to a generator."""
+    parser_classes = (JSONParser,)
+    throttle_classes = (ReadingsThrottle,)
+
+    def post(self, request):
+        data = request.data
+        if (request.query_params or not isinstance(data, dict) or set(data) != {"knowledge_code", "query"}
+                or not isinstance(data["knowledge_code"], str) or not re.fullmatch("[a-z][a-z0-9_]{0,63}", data["knowledge_code"])
+                or not isinstance(data["query"], str) or not data["query"].strip() or len(data["query"]) > 500):
+            services.fail("INPUT_INVALID", "请提供知识点和不超过 500 字的检索内容")
+        point = KnowledgePoint.objects.filter(code=data["knowledge_code"], status="active").first()
+        if not point:
+            services.fail("NOT_FOUND", "知识点不存在或已停用", 404)
+        result = search(data["query"], point.pk, timeout=2)
+        methods = {"pgvector-bge512-v1": "semantic", "postgres-fts-lexical-v1": "keyword", "postgres-topic-fallback-v1": "topic"}
+        return self.success({"method": methods.get(result["retrieval_version"], "semantic"),
+                             "articles": [{key: item[key] for key in ("chunk_id", "title", "excerpt")} for item in result["hits"]]})
