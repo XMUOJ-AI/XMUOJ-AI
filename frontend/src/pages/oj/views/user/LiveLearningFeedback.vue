@@ -25,6 +25,10 @@
             <h3><router-link :to="{ name: 'knowledge-detail', params: { code: topic.code } }">{{ topic.name }} ↗</router-link></h3>
             <span class="note">{{ topic.problems }} 道题 · {{ topic.attempts }} 次提交 · {{ topic.accepted }} 次通过</span>
           </header>
+          <p v-if="topic.mastery" class="mastery">
+            <strong>{{ topic.mastery.label }}</strong>
+            近 30 天主知识点练习通过 {{ topic.mastery.accepted }} / {{ topic.mastery.problems }} 题
+          </p>
           <p>{{ topic.advice }}</p>
           <template v-if="topic.source">
             <blockquote><strong>{{ topic.source.title }}</strong><p>{{ topic.source.excerpt }}</p></blockquote>
@@ -36,6 +40,7 @@
           <p v-else class="note">暂时没有可引用的课程资料，可从知识点详情查看前置知识和关联题目。</p>
           <router-link class="target" :to="{ name: 'user-home', query: { tab: 'learning-path', target: topic.code } }">以此为目标规划练习 →</router-link>
         </article>
+        <p v-if="report.topics.some(t => t.mastery)" class="note">掌握度取最近 5 道不同题的最新有效结果。少于 3 道时显示“待观察”。仅供练习参考，不计入正式成绩。</p>
       </template>
     </template>
   </section>
@@ -47,6 +52,12 @@
   function validCounts (item) {
     return item && Number.isInteger(item.attempts) && item.attempts >= 0 && item.attempts <= 50 &&
       Number.isInteger(item.accepted) && item.accepted >= 0 && item.accepted <= item.attempts
+  }
+
+  function validMastery (item) {
+    return item === undefined || (item && ['unknown', 'weak', 'learning', 'mastered'].includes(item.level) &&
+      typeof item.label === 'string' && item.label.length > 0 && Number.isInteger(item.problems) && item.problems >= 0 && item.problems <= 5 &&
+      Number.isInteger(item.accepted) && item.accepted >= 0 && item.accepted <= item.problems)
   }
 
   export default {
@@ -67,7 +78,7 @@
           if (!current()) return
           if (!validCounts(data) || String(data.user_id) !== String(userId) || !/^[a-f0-9]{64}$/.test(data.version) ||
             !Array.isArray(data.topics) || data.topics.length > 3 || Boolean(data.attempts) !== Boolean(data.topics.length) ||
-            !data.topics.every(t => validCounts(t) && t.attempts <= data.attempts && t.code && t.name && t.advice &&
+            !data.topics.every(t => validCounts(t) && validMastery(t.mastery) && t.attempts <= data.attempts && t.code && t.name && t.advice &&
               Number.isInteger(t.problems) && t.problems > 0 && t.problems <= t.attempts &&
               (t.source === null || (t.source && t.source.title && typeof t.source.excerpt === 'string')))) {
             throw new Error('记录与当前账号不符或内容不完整，请刷新记录。')
@@ -88,6 +99,8 @@ h2 { font-size: 19px; } h3 { font-size: 16px; } p { margin: 8px 0; }
 .summary strong { font-size: 24px; margin-right: 4px; }
 .summary a { margin-left: auto; } .note { color: #52657c; font-size: 13px; }
 article { margin-top: 18px; padding: 18px; border: 1px solid #dbe3ee; border-radius: 10px; }
+.mastery { font-size: 13px; color: #425975; }
+.mastery strong { background: #edf4ff; color: #1d518e; border-radius: 5px; margin-right: 6px; padding: 3px 7px; }
 blockquote { margin: 12px 0; padding: 12px 16px; background: #f3f8f8; border-left: 3px solid #218478; }
 blockquote p { margin-bottom: 0; white-space: pre-wrap; }
 .target { display: inline-block; margin-top: 10px; }

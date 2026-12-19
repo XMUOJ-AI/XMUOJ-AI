@@ -1,12 +1,12 @@
 """Deterministic learning reads and path generation; no model can mutate ratings."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Avg, Count, Max, Q
+from django.db.models import Avg, Count, Max
 from django.utils import timezone
 
 from account.models import AdminType
@@ -14,6 +14,7 @@ from knowledge.models import KnowledgeDependency, KnowledgePoint, ProblemKnowled
 from knowledge.services import knowledge_write
 from submission.models import JudgeStatus, Submission
 from utils.contract_api import ContractError, request_fingerprint, transaction_lock
+from .mastery import EMPTY, summaries
 from .models import (LearningPath, LearningPathStep, LearningRefreshRequest, ProblemKnowledgeRating,
                      StudentKnowledgeState, TeachingAccessEvent, TeachingClass)
 
@@ -37,10 +38,12 @@ def effective_confidence(state):
 def student_profile(user_id):
     states = StudentKnowledgeState.objects.filter(user_id=user_id, knowledge_point__status="active").select_related("knowledge_point").order_by("knowledge_point__code")
     rows = list(states[:100])
+    evidence = summaries([user_id]) if rows else {}
     return {"student_id": user_id, "algorithm_version": "elo-v1",
             "updated_time": timestamp(states.aggregate(latest=Max("updated_time"))["latest"]),
             "knowledge_states": [{"knowledge_code": x.knowledge_point.code, "name": x.knowledge_point.name,
-                                  "rating": float(x.rating), "mastery_level": x.mastery_level,
+                                  "rating": float(x.rating), "mastery_level": evidence.get((user_id, x.knowledge_point_id), EMPTY).level,
+                                  "mastery": evidence.get((user_id, x.knowledge_point_id), EMPTY).data(),
                                   "attempt_count": x.attempt_count, "accepted_count": x.accepted_count,
                                   "recent_fail_count": x.recent_fail_count, "confidence": float(effective_confidence(x)),
                                   "last_submission_time": timestamp(x.last_submission_time)} for x in rows]}
@@ -49,30 +52,19 @@ def student_profile(user_id):
 def weakness(user_id, limit=5):
     if type(limit) is not int or not 1 <= limit <= 10:
         fail("INPUT_INVALID", "limit 必须为 1 到 10 的整数")
-    states = list(StudentKnowledgeState.objects.filter(user_id=user_id, knowledge_point__status="active").select_related("knowledge_point"))
-    ratings = {x.knowledge_point_id: x.rating for x in states}
-    prerequisites = defaultdict(list)
-    edges = KnowledgeDependency.objects.filter(relation_type="required", prerequisite__status="active", dependent__status="active")
-    for prerequisite, dependent in edges.values_list("prerequisite_id", "dependent_id"):
-        prerequisites[dependent].append(prerequisite)
+    weak = {pk for (_, pk), item in summaries([user_id]).items() if item.level == "weak"}
+    states = StudentKnowledgeState.objects.filter(user_id=user_id, knowledge_point_id__in=weak).select_related("knowledge_point")
+    gaps = set(KnowledgeDependency.objects.filter(relation_type="required", prerequisite_id__in=weak,
+                                                  dependent_id__in=weak).values_list("dependent_id", flat=True))
     rows = []
     for state in states:
-        reasons = []
-        if state.rating < 1200:
-            reasons.append("low_rating")
-        if state.recent_fail_count >= 3:
-            reasons.append("recent_failures")
-        if state.attempt_count >= 3 and state.accepted_count / state.attempt_count < .4:
-            reasons.append("low_acceptance")
-        if any(ratings.get(pk, Decimal("1200")) < 1200 for pk in prerequisites[state.knowledge_point_id]):
+        reasons = ["low_acceptance"]
+        if state.knowledge_point_id in gaps:
             reasons.append("prerequisite_gap")
-        confidence = effective_confidence(state)
-        if confidence < Decimal(".3"):
-            reasons.append("low_confidence")
-        if reasons:
-            rows.append((state.rating, state.knowledge_point.code, {"knowledge_code": state.knowledge_point.code,
-                                                                    "name": state.knowledge_point.name, "rating": float(state.rating), "mastery_level": state.mastery_level,
-                                                                    "confidence": float(confidence), "reason_codes": reasons}))
+        point = state.knowledge_point
+        detail = {"knowledge_code": point.code, "name": point.name, "rating": float(state.rating),
+                  "mastery_level": "weak", "confidence": float(effective_confidence(state)), "reason_codes": reasons}
+        rows.append((state.rating, point.code, detail))
     return {"algorithm_version": "elo-v1", "generated_time": timestamp(timezone.now()),
             "weak_points": [row[2] for row in sorted(rows, key=lambda row: (row[0], row[1]))[:limit]]}
 
@@ -103,14 +95,16 @@ def authorize_class(actor, class_id, student_id=None, audit_reason="", request_i
 def class_stats(actor, class_id, audit_reason="", request_id=""):
     klass = authorize_class(actor, class_id, audit_reason=audit_reason, request_id=request_id)
     users = klass.students.filter(status="active", student__is_disabled=False).values_list("student_id", flat=True)
-    rows = StudentKnowledgeState.objects.filter(user_id__in=users, knowledge_point__status="active").values("knowledge_point__code", "knowledge_point__name").annotate(
-        student_count=Count("user_id"), average_rating=Avg("rating"),
-        weak_count=Count("user_id", filter=Q(mastery_level="weak")), mastered_count=Count("user_id", filter=Q(mastery_level="mastered"))).order_by("knowledge_point__code")[:500]
+    counts = Counter((pk, item.level) for (_, pk), item in summaries(users).items())
+    rows = (StudentKnowledgeState.objects.filter(user_id__in=users, knowledge_point__status="active")
+            .values("knowledge_point_id", "knowledge_point__code", "knowledge_point__name")
+            .annotate(student_count=Count("user_id"), average_rating=Avg("rating")).order_by("knowledge_point__code")[:500])
     return {"class_id": str(klass.pk), "student_count": users.count(), "algorithm_version": "elo-v1",
             "generated_time": timestamp(timezone.now()), "knowledge_stats": [
                 {"knowledge_code": row["knowledge_point__code"], "name": row["knowledge_point__name"],
                  "student_count": row["student_count"], "average_rating": float(row["average_rating"]),
-                 "weak_count": row["weak_count"], "mastered_count": row["mastered_count"]} for row in rows]}
+                 "weak_count": counts[row["knowledge_point_id"], "weak"],
+                 "mastered_count": counts[row["knowledge_point_id"], "mastered"]} for row in rows]}
 
 
 def path_data(path):
@@ -169,6 +163,7 @@ def refresh_path(user_id, target_code=None, key=None):
         if last and (timezone.now() - last.generated_time).total_seconds() < getattr(settings, "LEARNING_REFRESH_INTERVAL", 10):
             fail("RATE_LIMITED", "刷新过于频繁，请稍后重试", 429, retryable=True)
         states = {x.knowledge_point_id: x for x in StudentKnowledgeState.objects.filter(user_id=user_id)}
+        evidence = summaries([user_id])
         prerequisites = defaultdict(list)
         edges = KnowledgeDependency.objects.filter(relation_type="required", prerequisite_id__in=points, dependent_id__in=points)
         for pre, dep in edges.order_by("prerequisite__code").values_list("prerequisite_id", "dependent_id"):
@@ -188,8 +183,7 @@ def refresh_path(user_id, target_code=None, key=None):
                 if expanded:
                     visiting.remove(pk)
                     visited.add(pk)
-                    state = states.get(pk)
-                    if pk == (target.pk if target else None) or state is None or state.mastery_level != "mastered":
+                    if pk == (target.pk if target else None) or evidence.get((user_id, pk), EMPTY).level != "mastered":
                         ordered.append(pk)
                 else:
                     if pk in visiting:

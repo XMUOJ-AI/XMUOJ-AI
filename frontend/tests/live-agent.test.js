@@ -100,7 +100,7 @@ test('analysis excludes other users and ongoing judging', () => {
   expect(logic(LiveAnalysis, { submission: { id: 's1', user_id: 1, result: 6 } }).state).toBe('pending'); expect(transport).not.toHaveBeenCalled()
 })
 const review = { user_id: 1, attempts: 2, accepted: 1, version: 'a'.repeat(64), model_available: true,
-  topics: [{ code: 'bfs', name: '广度优先搜索', attempts: 2, accepted: 1, problems: 1, advice: '再试一道题', source: { title: '队列', excerpt: '先观察队列中每个节点的距离。' } }] }
+  topics: [{ code: 'bfs', name: '广度优先搜索', attempts: 2, accepted: 1, problems: 1, mastery: { level: 'unknown', label: '待观察', problems: 1, accepted: 0 }, advice: '再试一道题', source: { title: '队列', excerpt: '先观察队列中每个节点的距离。' } }] }
 function mountReview (ctx) {
   return mount(Feedback, { global: { mocks: { $store: ctx.store, $route: ctx.route }, stubs: {
     RouterLink: { template: '<a><slot /></a>' }, Button: { template: '<button><slot /></button>' }
@@ -113,6 +113,9 @@ test('live review uses only personal records until an explicit generation reques
   await flushPromises()
   expect(wrapper.text()).toContain('广度优先搜索')
   expect(wrapper.text()).toContain(review.topics[0].source.excerpt)
+  expect(wrapper.text()).toContain('待观察')
+  expect(wrapper.text()).toContain('通过 0 / 1 题')
+  expect(wrapper.text()).toContain('不计入正式成绩')
   expect(transport).toHaveBeenCalledTimes(1)
   expect(transport.mock.calls[0][0]).toMatchObject({ method: 'get', url: 'learning/review' })
   const output = { overview: '学习回顾', quote: '队列中每个节点的距离', next_action: '画出每一层', contains_full_solution: false }

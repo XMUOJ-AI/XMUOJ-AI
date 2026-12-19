@@ -286,7 +286,77 @@ class LearningAPITests(LearningFixture, TestCase):
         data = services.class_stats(self.teacher, klass.pk)
         self.assertEqual(data["student_count"], 1)
         self.assertEqual(data["knowledge_stats"][0]["student_count"], 1)
-        self.assertEqual(data["knowledge_stats"][0]["weak_count"], 1)
+        self.assertEqual(data["knowledge_stats"][0]["weak_count"], 0)
+        for n in range(3):
+            self.submit(-1, self.primary_problem(n))
+        ratings.replay_user(self.student.pk)
+        self.assertEqual(services.class_stats(self.teacher, klass.pk)["knowledge_stats"][0]["weak_count"], 1)
+
+    def primary_problem(self, number):
+        problem = make_problem(self.author, f"MASTER{number}")
+        ProblemKnowledge.objects.create(problem=problem, knowledge_point=self.point, role="primary", weight=1, reviewed_by=self.author)
+        return problem
+
+    def mastery(self):
+        states = services.student_profile(self.student.pk)["knowledge_states"]
+        state = next(x for x in states if x["knowledge_code"] == "bfs")
+        self.assertEqual(state["mastery_level"], state["mastery"]["level"])
+        return state["mastery"]
+
+    def test_mastery_distinct_latest_results_rejudge_and_age_without_new_submission(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        for _ in range(6):
+            self.submit(-1)
+        latest = self.submit(0)
+        self.submit(-2)
+        self.submit(5)
+        self.submit(-1, self.primary_problem(2))
+        ratings.replay_user(self.student.pk)
+        self.assertEqual(self.mastery(), {"level": "unknown", "label": "待观察", "problems": 2, "accepted": 1})
+        self.assertEqual(services.weakness(self.student.pk)["weak_points"], [])
+        third = self.submit(-1, self.primary_problem(3))
+        ratings.replay_user(self.student.pk)
+        self.assertEqual(self.mastery()["level"], "weak")
+        self.assertEqual([x["knowledge_code"] for x in services.weakness(self.student.pk)["weak_points"]], ["bfs"])
+        third.result = 0
+        third.save(update_fields=["result"])
+        self.assertEqual(self.mastery()["level"], "unknown")
+        ratings.replay_user(self.student.pk)
+        self.assertEqual(self.mastery()["level"], "learning")
+        self.assertEqual(self.mastery()["accepted"], 2)
+        self.assertEqual(RatingHistory.objects.filter(submission=third).count(), 1)
+        Submission.objects.filter(pk=latest.pk).update(create_time=timezone.now()-timedelta(days=31))
+        self.assertEqual(self.mastery()["accepted"], 1)
+        with patch("learning.mastery.timezone.now", return_value=timezone.now()+timedelta(days=31)):
+            self.assertEqual(self.mastery()["problems"], 0)
+            self.assertEqual(services.weakness(self.student.pk)["weak_points"], [])
+
+    def test_mastery_five_latest_problems_thresholds_and_visibility(self):
+        for n, verdict in enumerate([-1, -1, 0, 0, 0, 0]):
+            submission = self.submit(verdict, self.primary_problem(n))
+            if n == 3:
+                ratings.replay_user(self.student.pk)
+                self.assertEqual(self.mastery()["level"], "learning")  # 2/4
+        ratings.replay_user(self.student.pk)
+        self.assertEqual(self.mastery(), {"level": "mastered", "label": "初步掌握", "problems": 5, "accepted": 4})
+        self.assertEqual(self.call("get", "learning/review")["data"]["topics"][0]["mastery"], self.mastery())
+        submission.problem.visible = False
+        submission.problem.save()
+        self.assertEqual(self.mastery()["level"], "learning")  # 3/5
+        ProblemKnowledge.objects.filter(problem___id="MASTER4").delete()
+        self.assertEqual(self.mastery()["problems"], 4)
+        self.assertEqual(self.call("get", "learning/review")["data"]["attempts"], 4)
+
+    def test_secondary_attempt_is_not_promoted_when_mapping_changes(self):
+        ProblemKnowledge.objects.filter(problem=self.problem).update(role="secondary")
+        self.submit(0)
+        ProblemKnowledge.objects.filter(problem=self.problem).update(role="primary")
+        ratings.replay_user(self.student.pk)
+        self.assertEqual(self.mastery()["problems"], 0)
+        self.submit(0)
+        ratings.replay_user(self.student.pk)
+        self.assertEqual(self.mastery()["problems"], 1)
 
     def test_rating_idempotent_decimal_and_rejudge_removes_stale_credit(self):
         submission = self.submit()

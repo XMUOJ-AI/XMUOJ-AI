@@ -594,6 +594,8 @@ components:
                 - advice
                 - source
                 properties:
+                  mastery:
+                    $ref: '#/components/schemas/PracticeMastery'
                   code:
                     type: string
                     minLength: 1
@@ -676,6 +678,26 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/KnowledgeState'
+    PracticeMastery:
+      type: object
+      description: 近 30 天主知识点最近 5 道不同题，取各题最新有效结果。仅供学习参考。
+      additionalProperties: false
+      required: [level, label, problems, accepted]
+      properties:
+        level:
+          type: string
+          enum: [unknown, weak, learning, mastered]
+        label:
+          type: string
+          enum: [待观察, 优先复习, 练习中, 初步掌握]
+        problems:
+          type: integer
+          minimum: 0
+          maximum: 5
+        accepted:
+          type: integer
+          minimum: 0
+          maximum: 5
     KnowledgeState:
       type: object
       additionalProperties: false
@@ -701,6 +723,8 @@ components:
           type: number
           multipleOf: 0.0001
           minimum: 0
+        mastery:
+          $ref: '#/components/schemas/PracticeMastery'
         mastery_level:
           type: string
           enum: [unknown, weak, learning, stable, mastered]

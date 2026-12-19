@@ -12,6 +12,7 @@ from knowledge.models import ProblemKnowledge
 from knowledge.services import knowledge_snapshot
 from submission.models import JudgeStatus, Submission
 from utils.contract_api import request_fingerprint, transaction_lock
+from .mastery import EMPTY, summaries
 from .models import (LearningPath, LearningSubmissionEvent, ProblemKnowledgeRating,
                      RatingHistory, StudentKnowledgeState)
 
@@ -99,7 +100,7 @@ def capture_submission(submission):
                     problem=submission.problem, knowledge_point=mapping.knowledge_point,
                     defaults={"rating": initial_rating})
                 snapshot.append({"knowledge_id": mapping.knowledge_point_id,
-                                 "knowledge_code": mapping.knowledge_point.code,
+                                 "knowledge_code": mapping.knowledge_point.code, "role": mapping.role,
                                  "weight": str(mapping.weight / weights), "problem_rating": str(rating.rating)})
             event = LearningSubmissionEvent.objects.create(
                 submission=submission, user_id=submission.user_id, fingerprint=fingerprint,
@@ -107,14 +108,6 @@ def capture_submission(submission):
                          "submission_time": submission.create_time.isoformat(), "mappings": snapshot, "previous_results": []})
         transaction.on_commit(lambda pk=event.pk: dispatch_event(pk))
         return event
-
-
-def mastery(rating, failures):
-    levels = ["weak", "learning", "stable", "mastered"]
-    level = 3 if rating >= 1500 else 2 if rating >= 1200 else 1 if rating >= 1000 else 0
-    if failures >= 3:
-        level = max(0, level - 1)
-    return levels[level]
 
 
 def process_event(event_id):
@@ -164,9 +157,15 @@ def replay_user(user_id, locked=False):
                                              submission_id=event.submission_id, old_rating=old, new_rating=new, delta=new-old,
                                              problem_rating=problem_rating, expected_score=expected.quantize(Q6, rounding=ROUND_HALF_UP),
                                              actual_score=actual.quantize(Q6, rounding=ROUND_HALF_UP), result=payload["result"], result_weight=D(1),
-                                             calculation_detail={"k": "32", "mapping_weight": str(weight), "repeat_decay": str(decay), "input_revision": event.revision}))
+                                             calculation_detail={"k": "32", "mapping_weight": str(weight), "repeat_decay": str(decay),
+                                                                 "input_revision": event.revision, **({"role": mapping["role"]} if "role" in mapping else {})}))
     RatingHistory.objects.filter(user_id=user_id).delete()
     RatingHistory.objects.bulk_create(history)
+    # The per-student lock keeps revisions stable. Do not rewrite every past event.
+    LearningSubmissionEvent.objects.filter(user_id=user_id).exclude(
+        status="processed", processed_revision=F("revision"), error_code=""
+    ).update(status="processed", processed_revision=F("revision"), error_code="")
+    evidence = summaries([user_id])
     StudentKnowledgeState.objects.filter(user_id=user_id).exclude(knowledge_point_id__in=states).delete()
     existing_states = {row.knowledge_point_id: row for row in StudentKnowledgeState.objects.filter(user_id=user_id)}
     created_states, changed_states = [], []
@@ -176,7 +175,7 @@ def replay_user(user_id, locked=False):
     for pk, state in states.items():
         failures = sum(state["recent"])
         row = existing_states.get(pk) or StudentKnowledgeState(user_id=user_id, knowledge_point_id=pk)
-        values = [state["rating"], mastery(state["rating"], failures), state["count"], state["accepted"], failures,
+        values = [state["rating"], evidence.get((user_id, pk), EMPTY).level, state["count"], state["accepted"], failures,
                   (D(state["count"])/(D(state["count"])+D(10))).quantize(D(".001"), rounding=ROUND_HALF_UP),
                   state["time"], "elo-v1", updated_time]
         for field, value in zip(state_fields, values):
@@ -220,8 +219,4 @@ def replay_user(user_id, locked=False):
         else:
             path.status = "active"
         path.save(update_fields=["status"])
-    # The per-student lock keeps revisions stable. Do not rewrite every past event.
-    LearningSubmissionEvent.objects.filter(user_id=user_id).exclude(
-        status="processed", processed_revision=F("revision"), error_code=""
-    ).update(status="processed", processed_revision=F("revision"), error_code="")
     return len(history)

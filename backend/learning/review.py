@@ -2,14 +2,13 @@
 from collections import defaultdict
 from datetime import timedelta
 
-from django.db.models import F
 from django.utils import timezone
 
 from rag.safety import unsafe_content
 from rag.services import eligible_chunks
 from submission.models import JudgeStatus
 from utils.contract_api import request_fingerprint
-from .models import RatingHistory
+from .mastery import EMPTY, current_history, summaries
 from .services import timestamp
 
 
@@ -27,14 +26,8 @@ def reading(point_id):
 def recent_review(user_id):
     now = timezone.now()
     start = now - timedelta(days=7)
-    rows = (RatingHistory.objects.filter(
-        user_id=user_id, submission__user_id=user_id, submission__contest__isnull=True,
-        submission__create_time__range=(start, now), submission__problem_id=F("problem_id"),
-        submission__result=F("result"), problem__visible=True, problem__contest__isnull=True,
-        submission__learningsubmissionevent__status="processed", submission__learningsubmissionevent__user_id=user_id,
-        submission__learningsubmissionevent__processed_revision=F("submission__learningsubmissionevent__revision"),
-        knowledge_point__status="active", algorithm_version="elo-v1")
-        .order_by("-submission__create_time", "-submission_id", "knowledge_point_id"))
+    rows = (current_history([user_id], start, now)
+            .order_by("-submission__create_time", "-submission_id", "knowledge_point_id"))
     # Limit by submission, not history row: one attempt may cover many points.
     latest = rows.order_by("-submission__create_time", "-submission_id").values("submission_id").distinct()[:51]
     ids = list(latest.values_list("submission_id", flat=True))
@@ -52,6 +45,7 @@ def recent_review(user_id):
         return -errors, -len(group), group[0]["knowledge_point__code"]
 
     topics = []
+    evidence = summaries([user_id], now) if groups else {}
     for group in sorted(groups.values(), key=priority)[:3]:
         first = group[0]
         passed = sum(row["result"] == JudgeStatus.ACCEPTED for row in group)
@@ -61,6 +55,7 @@ def recent_review(user_id):
                   "尝试解释为什么方法成立，再换一种输入规模验证。")
         topics.append({"code": first["knowledge_point__code"], "name": first["knowledge_point__name"],
                        "attempts": len(group), "accepted": passed, "problems": problems, "advice": advice,
+                       "mastery": evidence.get((user_id, first["knowledge_point_id"]), EMPTY).data(),
                        "source": reading(first["knowledge_point_id"])})
     summary = {"attempts": len(attempts), "accepted": sum(row["result"] == JudgeStatus.ACCEPTED for row in attempts.values()),
                "truncated": len(ids) > 50, "topics": topics}
