@@ -69,6 +69,7 @@ services:
     environment:
       MAX_WORKER_NUM: "1"
       OJ_RECOVERY_PROFILE: compact
+      OJ_SEPARATE_LEARNING_QUEUE: ${OJ_SEPARATE_LEARNING_QUEUE:-1}
       OJ_HTTPS_MODE: direct
       POSTGRES_USER: xmuoj_app
       POSTGRES_DB: ${OJ_DATABASE:?}

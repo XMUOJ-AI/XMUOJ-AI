@@ -34,6 +34,7 @@ oj_compose exec -T backend supervisorctl -c /app/deploy/supervisord.conf status
 
 - `judge` 配置只用于同机判题测试及小规模试用。测试点卷在判题容器只读，判题网与数据库网分开。外置判题时移除 `--profile judge`，由运维建立受控的心跳、判题专网及测试点同步。在真实 JudgeServer 注册并完成标准解验收前，不可把只有应用的环境当成可判题系统。
 - `OJ_PROVIDER_LIMIT=0` 关闭生成。启用时须配置 `OJ_PROVIDER_URL`、`OJ_PROVIDER_NAME`、`OJ_PROVIDER_KEY`、每日请求数 `OJ_PROVIDER_LIMIT`，并检查并发、超时和配置版本。[出站规则](../../backend/agent_service/README.md)始终适用。修改私有文件后用 `oj_compose up -d --wait` 应用，单独 restart 不会重读环境变量。只允许把应用连接至获准的供应商。
+- 默认由同一任务进程分别读取判题和画像消息。判题完成后，画像更新可以先于尚未开始的判题执行。切换前请先排空旧队列。需要兼容只监听默认队列的运维配置时，在私有配置文件中设置 `OJ_SEPARATE_LEARNING_QUEUE=0`，让 Web、恢复器和工作进程同时切换。该开关不改变评分或重判规则。
 - 单个 Web 进程、单个任务进程和共用恢复进程。各容器上限分别为应用 1408、数据库 800、Redis 240、编码 448、判题 768 MiB。限制之和不能代表可用学生人数，需按实际机器监测整体 OOM、交换、排队和分位延迟。
 - `oj_compose stop` 和 `oj_compose start` 保留数据。日常升级前停止写入，备份 PostgreSQL、应用卷（含签名密钥和证书）、测试点卷及私有配置，验证副本可以还原。不要对有用的数据使用 down -v。保留 Redis AOF 以恢复队列，检查后台任务和评分覆盖情况。
 - `init-env.py --disposable` 只用于隔离验收，另用项目名、端口、账密和数据卷。不得对真实数据库执行合成负载。
