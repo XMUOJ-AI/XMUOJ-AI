@@ -15,6 +15,7 @@ PASSES = {
     "agent": ("dispatch_agent_runs", {}),
     "import": ("recover_problem_imports", {}),
     "credentials": ("cleanup_user_credentials", {}),
+    "vectors": ("rag_vectors", {"action": "purge"}),
 }
 
 

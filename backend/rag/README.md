@@ -40,3 +40,24 @@ python manage.py rebuild_rag_index --document DOCUMENT_UUID --create-collection
 检索同时限制 collection、embedding 模型/版本、知识点/题目和学生范围；每条返回结果再经过 PostgreSQL 当前状态、权限、题目可见性和 content_hash 检查。资料禁用或题目隐藏即时停止返回，即使外部向量尚未清理。运行重建命令可清除 disabled 资料的向量。
 
 `python manage.py test rag --settings=oj.settings` 覆盖真实 PostgreSQL 查询和本地 HTTP 协议夹具。HTTP 夹具验证超时、重试、索引恢复、幂等和恶意响应；它不代表已连接部署环境中的 Embedding/Milvus 服务。Milvus 请求结构按 [REST v2 集合创建](https://milvus.io/api-reference/restful/v2.6.x/v2/Collection%20%28v2%29/Create.md) 与 [向量检索](https://milvus.io/api-reference/restful/v2.6.x/v2/Vector%20%28v2%29/Search.md) 定义实现。
+
+## 小内存部署使用 pgvector
+
+`RAG_RETRIEVAL_BACKEND=pgvector` 将查询限定在当前 SQL 允许的切片中，用 512 维向量的精确余弦距离排序，并保留一条直接字面命中。无扩展、索引为空、编码器不可用或版本不符时，先执行原关键词查询。没有匹配时列出至多三条同标签材料，显示为相关资料，不虚构匹配度。检索最多返回五条。Milvus 仍可选。旧的 Embedding 地址及新查询服务只准显式回环地址或隔离网络的 `http://encoder:8080/v1/embeddings`。原始资料和自由查询不发送给外部生成服务。
+
+迁移只在已有扩展时增加向量列。后续安装时由数据库管理员在对应数据库执行 `CREATE EXTENSION IF NOT EXISTS vector`，再由应用执行 `python manage.py rag_vectors enable`。迁移与关键词查询无需该扩展。应用账号无须超级用户权限。
+
+在[小内存部署](../../deploy/compact/README.md)中定义好 oj_compose 后，在开发机仓库根目录执行下列命令。预先准备 BGE 的两个权重文件及固定依赖，目录限授权人员访问。若在两台机器操作，只通过获准通道传递导出和向量文件。
+
+```sh
+umask 077
+work=$(mktemp -d)
+oj_compose exec -T -u 900:903 backend python manage.py rag_vectors export > "$work/changes.jsonl"
+python -m venv "$work/encode"
+"$work/encode/bin/python" -m pip install -r tools/retrieval/requirements.txt
+"$work/encode/bin/python" tools/retrieval/encode.py "$model_dir" "$work/changes.jsonl" "$work/vectors.jsonl" --cache "$work/cache.sqlite"
+oj_compose exec -T -u 900:903 backend python manage.py rag_vectors load < "$work/vectors.jsonl"
+oj_compose exec -T -u 900:903 backend python manage.py rag_vectors purge
+```
+
+导出只含未索引或发生变化、已公开给学生且绑定有效主题或题目的资料。不可将导出加入 Git。用标题、正文、模型与切分版本生成摘要，按 1200 字切片、1000 字步长，离线端再取 360 字窗口、300 字步长并归一化平均向量。缓存可留在开发机的受限目录复用。窗口最长不到 512 个常规中文字，特殊分词仍可能截断。导入会在事务内重查每个切片的当前资格、摘要、模型版本及向量维数和范数，只接受可信开发机的产物。摘要只绑定资料和版本，不能证明向量由指定模型生成。撤权后 SQL 立即排除资料，compact 恢复进程每轮删除至多 500 个过期向量，其他部署可使用 purge。复盘直接按知识点查资料，因此不会触发编码或生成。

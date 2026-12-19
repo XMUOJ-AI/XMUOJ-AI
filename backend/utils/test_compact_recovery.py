@@ -16,5 +16,5 @@ class CompactRecoveryTest(SimpleTestCase):
             call_command("recover_workflows", "compact")
         self.assertNotIn("private message", str(logs.output))
         self.assertEqual([call.args[0] for call in invoke.call_args_list],
-                         ["dispatch_judge_tasks", "recover_learning", "dispatch_agent_runs", "recover_problem_imports", "cleanup_user_credentials"])
+                         ["dispatch_judge_tasks", "recover_learning", "dispatch_agent_runs", "recover_problem_imports", "cleanup_user_credentials", "rag_vectors"])
         self.assertTrue(invoke.call_args_list[1].kwargs["backfill"])

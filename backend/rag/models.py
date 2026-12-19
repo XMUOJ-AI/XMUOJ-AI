@@ -53,3 +53,16 @@ class RagChunk(models.Model):
             GinIndex(SearchVector("content", config="simple"), name="rag_chunk_content_fts_gin"),
             GinIndex(OpClass(Upper("content"), name="gin_trgm_ops"), name="rag_chunk_content_trgm_gin"),
         ]
+
+
+class RagVector(models.Model):
+    """Metadata is portable. The optional vector(512) column is installed only when supported."""
+    chunk = models.OneToOneField(RagChunk, primary_key=True, on_delete=models.CASCADE)
+    model_version = models.CharField(max_length=80)
+    split_version = models.CharField(max_length=64)
+    content_hash = models.CharField(max_length=64)
+    title_hash = models.CharField(max_length=64)
+    fingerprint = models.CharField(max_length=64)
+
+    class Meta:
+        db_table = "rag_vector"

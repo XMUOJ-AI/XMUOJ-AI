@@ -138,11 +138,22 @@ def post_json(url, body, token="", timeout=15, *, attempts=2):
         time.sleep(min(0.1, remaining))
 
 
+def local_encoder(url):
+    try:
+        parts = validate_url(url)
+        if ("@" in parts.netloc or "%" in parts.netloc or "\\" in url or parts.query or
+                (parts.hostname not in ("127.0.0.1", "::1") and url != "http://encoder:8080/v1/embeddings")):
+            raise ValueError()
+    except (TypeError, ValueError):
+        raise unavailable("仅支持站内编码服务") from None
+    return url
+
+
 def embeddings(texts, timeout=15):
     model = config("RAG_EMBEDDING_MODEL")
     if not model:
         raise unavailable("Embedding 服务未配置")
-    response = post_json(config("RAG_EMBEDDING_URL"), {"model": model, "input": texts}, config("RAG_EMBEDDING_API_KEY"), timeout=timeout)
+    response = post_json(local_encoder(config("RAG_EMBEDDING_URL")), {"model": model, "input": texts}, config("RAG_EMBEDDING_API_KEY"), timeout=timeout)
     try:
         rows = sorted(response["data"], key=lambda x: x["index"])
         if any(type(row["index"]) is not int for row in rows) or [row["index"] for row in rows] != list(range(len(texts))):

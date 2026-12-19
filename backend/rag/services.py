@@ -116,7 +116,7 @@ def ingest_document(actor, payload):
 def index_document(document_id, create_collection=False):
     doc = RagDocument.objects.get(pk=document_id)
     adapter = MilvusAdapter()
-    if doc.status != "active":
+    if doc.status != "active" or doc.access_scope not in ("student", "public") or doc.source_type == "solution":
         adapter.delete_document(doc.pk)
         doc.chunks.update(embedding_id=None, embedding_model=None, embedding_version=None)
         return 0
@@ -156,7 +156,12 @@ def eligible_chunks(knowledge_id, problem_id=None):
     scope = Q(document__metadata__knowledge_id=knowledge_id)
     if problem_id is not None:
         scope |= Q(document__metadata__problem_id=problem_id)
-    queryset = RagChunk.objects.filter(scope, document__status="active", document__access_scope__in=("public", "student"))
+    return visible_chunks().filter(scope)
+
+
+def visible_chunks():
+    visible_problems = Problem.objects.filter(contest__isnull=True, visible=True)
+    queryset = RagChunk.objects.filter(document__status="active", document__access_scope__in=("public", "student"))
     queryset = queryset.exclude(document__source_type="solution").annotate(
         bound_problem=KeyTextTransform("problem_id", "document__metadata"),
         bound_knowledge=KeyTextTransform("knowledge_id", "document__metadata"))
@@ -208,9 +213,13 @@ def search(query, knowledge_id, problem_id=None, timeout=None):
                 ranked.append((chunk, max(0.0, min(1.0, (float(hit.get("distance", 0)) + 1) / 2))))
                 seen.add(chunk.pk)
         version = "milvus-" + config("RAG_EMBEDDING_VERSION", "v1")
-    elif mode == "postgres":
+    elif mode in ("postgres", "pgvector"):
         if connection.vendor != "postgresql":
             raise unavailable("全文检索需要PostgreSQL")
+        semantic = []
+        if mode == "pgvector":
+            from . import vectors
+            semantic = vectors.ranked(query, candidates, provider_budget)
         sq = SearchQuery(query, config="simple", search_type="plain")
         vector = SearchVector("content", config="simple")
         # Separate indexed FTS from literal substring recall: a 1/2-character
@@ -221,6 +230,22 @@ def search(query, knowledge_id, problem_id=None, timeout=None):
         rows = candidates.filter(pk__in=matched_ids).annotate(rank=SearchRank(vector, sq)).order_by("-rank", "id")[:5]
         ranked = [(chunk, min(1.0, float(chunk.rank))) for chunk in rows]
         version = "postgres-fts-lexical-v1"
+        if mode == "pgvector":
+            if semantic:
+                # Preserve literal phrase matches when semantic scores are close or some sources are still being indexed.
+                literal = [(chunk, score) for chunk, score in ranked if query.casefold() in chunk.content.casefold()]
+                combined = literal[:1] + semantic + ranked
+                seen = set()
+                ranked = []
+                for chunk, score in combined:
+                    if chunk.pk not in seen:
+                        ranked.append((chunk, score))
+                        seen.add(chunk.pk)
+                version = "pgvector-bge512-v1"
+            elif not ranked:
+                # A tag match is a reading suggestion, not a similarity score.
+                ranked = [(chunk, 0.0) for chunk in candidates.order_by("-document__updated_time", "chunk_index", "pk")[:3]]
+                version = "postgres-topic-fallback-v1"
     else:
         raise unavailable("检索后端未配置")
     return {"hits": [{"chunk_id": str(c.pk), "source_type": c.document.source_type, "title": c.document.title,
