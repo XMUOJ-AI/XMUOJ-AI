@@ -9,7 +9,7 @@ from functools import partial
 from http.client import HTTPConnection, HTTPSConnection, HTTPResponse
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPHandler, HTTPSHandler, HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPHandler, HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from django.conf import settings
 from utils.contract_api import ContractError
@@ -84,7 +84,7 @@ def validate_url(url):
     return parts
 
 
-def post_json(url, body, token="", timeout=15):
+def post_json(url, body, token="", timeout=15, *, attempts=2):
     try:
         validate_url(url)
         timeout = float(timeout)
@@ -97,12 +97,12 @@ def post_json(url, body, token="", timeout=15):
     except (ValueError, TypeError, UnicodeError):
         raise unavailable("依赖服务配置或请求不合法") from None
     deadline = time.monotonic() + min(timeout, 30)
-    for attempt in range(2):
+    for attempt in range(attempts):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise unavailable("依赖服务请求超时")
         try:
-            with build_opener(NoRedirect(), DeadlineHandler(deadline)).open(request, timeout=remaining) as response:
+            with build_opener(ProxyHandler({}), NoRedirect(), DeadlineHandler(deadline)).open(request, timeout=remaining) as response:
                 chunks, size = [], 0
                 while True:
                     remaining = deadline - time.monotonic()
@@ -129,7 +129,7 @@ def post_json(url, body, token="", timeout=15):
             retryable = True
         except (ValueError, TypeError, UnicodeError):
             retryable = False
-        if not retryable or attempt:
+        if not retryable or attempt + 1 >= attempts:
             # Never echo provider exceptions/bodies: they may contain secrets.
             raise unavailable("依赖服务暂时不可用") from None
         remaining = deadline - time.monotonic()

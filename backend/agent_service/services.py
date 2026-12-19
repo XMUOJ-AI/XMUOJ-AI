@@ -15,6 +15,7 @@ from submission.models import Submission
 from rag.adapters import config
 from rag.models import RagDocument
 from utils.contract_api import ContractError, request_fingerprint, transaction_lock
+from . import policy
 from .contracts import validate_api
 from .models import AgentConversation, AgentRun, AgentDispatch, AIFeedbackReview, ErrorPattern
 from .safety import check_output
@@ -48,13 +49,6 @@ def verify_quote(topic, output):
         fail("OUTPUT_BLOCKED", "复盘引文与当前资料不一致", 422)
 
 
-def model_ready():
-    if config("AGENT_MODEL_MODE", "tools") not in ("tools", "json_schema"):
-        fail("DEPENDENCY_NOT_READY", "模型输出模式配置有误", 503, True)
-    if not config("AGENT_MODEL_URL") or not config("AGENT_MODEL_NAME"):
-        fail("DEPENDENCY_NOT_READY", "模型服务尚未配置", 503, True)
-
-
 def conversation_data(conversation):
     return {"conversation_id": str(conversation.pk), "problem_id": conversation.problem._id,
             "service_type": conversation.service_type, "status": conversation.status,
@@ -70,7 +64,7 @@ def start_conversation(user, data):
     problem = visible_problem(data["problem_id"])
     transaction_lock("agent-user", user.pk)
     conversation, created = AgentConversation.objects.get_or_create(user=user, problem=problem, service_type="socratic_hint", status="active",
-                                                                    defaults={"hint_available_time": timezone.now() + timedelta(seconds=int(config("AGENT_THINK_SECONDS", 180)))})
+                                                                    defaults={"hint_available_time": timezone.now() + timedelta(seconds=policy.think_seconds())})
     return conversation, created
 
 
@@ -84,6 +78,7 @@ def authorize_run(user, run_id, check_sources=True):
     run = AgentRun.objects.select_related("problem", "submission", "conversation").filter(pk=key, user=user).first()
     if not run:
         fail("RUN_NOT_FOUND", "运行不存在或无权访问", 404)
+    policy.verify_route(run)
     if run.problem_id:
         visible_problem(run.problem._id)
     if run.submission_id:
@@ -150,6 +145,7 @@ def create_run(user, data, key):
     if config("AGENT_MODEL_MODE", "tools") != "tools":
         context["model_mode"] = config("AGENT_MODEL_MODE")
     service = data["service_type"]
+    context["policy"] = payload["_policy_version"] = policy.version(service)
     if "submission_id" in data:
         submission = owned_submission(user.pk, data["submission_id"])
         problem = submission.problem
@@ -215,7 +211,8 @@ def create_run(user, data, key):
     if cached:
         authorize_run(user, cached.pk)
     if not cached:
-        model_ready()
+        if policy.route(service) != "rules":
+            policy.endpoint()
         if AgentRun.objects.filter(user=user, status__in=("queued", "running")).count() >= 2:
             fail("RATE_LIMITED", "同时运行数达到限制", 429, True)
     if AgentRun.objects.filter(user=user, created_time__gt=timezone.now() - timedelta(minutes=1)).count() >= 6:
@@ -223,7 +220,8 @@ def create_run(user, data, key):
     run = AgentRun.objects.create(user=user, service_type=service, problem=problem, submission=submission, conversation=conversation,
                                   idempotency_key=key, request_hash=fingerprint, input_hash=input_hash, input_payload=payload,
                                   prompt_version=context["prompt"],
-                                  provider="http", model_name=config("AGENT_MODEL_NAME", ""), cached_from=(cached.cached_from or cached) if cached else None,
+                                  provider=policy.route(service), model_name="rules" if policy.route(service) == "rules" else config("AGENT_MODEL_NAME"),
+                                  cached_from=(cached.cached_from or cached) if cached else None,
                                   status="succeeded" if cached else "queued", output_payload=cached.output_payload if cached else None,
                                   safety_status="passed" if cached else "pending", finished_time=timezone.now() if cached else None)
     if conversation:

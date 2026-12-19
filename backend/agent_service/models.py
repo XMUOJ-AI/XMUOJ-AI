@@ -151,3 +151,18 @@ class AgentDispatch(models.Model):
 
     class Meta:
         db_table = "agent_dispatch"
+
+
+class ProviderAttempt(models.Model):
+    """A reservation for a single outbound request. Never store prompts, URLs or responses."""
+    run = models.ForeignKey(AgentRun, on_delete=models.PROTECT, related_name="provider_attempts")
+    external = models.BooleanField()
+    started_time = models.DateTimeField(auto_now_add=True)
+    finished_time = models.DateTimeField(null=True)
+    status = models.CharField(max_length=20, default="started")
+    input_tokens = models.PositiveIntegerField(null=True)
+    output_tokens = models.PositiveIntegerField(null=True)
+
+    class Meta:
+        db_table = "agent_provider_attempt"
+        indexes = [models.Index(fields=("external", "started_time")), models.Index(fields=("external", "status", "started_time"))]

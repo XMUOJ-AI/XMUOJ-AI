@@ -2,19 +2,19 @@
 
 此模块实现旧契约的三条 Run/Feedback API 与必要的会话入口，共四条；工具保持 17 个唯一名称、18 组签名，不能直接通过 HTTP 调用。`contracts.py` 明确列出每类服务的白名单；`api_schemas.json` 是 working OpenAPI 的 JSON Schema 转换副本，nullable 转为显式 null 类型，构建过程不引入生产 YAML 依赖。
 
-运行链路为 Session + CSRF → 受控输入与对象权限 → 同用户 PostgreSQL 事务锁 → AgentRun 和 AgentDispatch 同事务入库 → Dramatiq Redis 队列 → 真实模型 HTTP 工具循环 → Schema、权限、来源版本和安全检查 → 结构化结果。缓存只复用原始模型运行，在 30 分钟内有效，并重新验证账号、题目、本人提交、当前路径、检索资料和工具实际读取的引用。代码仅在调用时读取本人 Submission；input_payload 存代码哈希/语言/verdict，不复制完整源码。工具审计保存敏感参数的哈希与长度和结果摘要；不记录 provider 原始错误。
+运行链路为 Session + CSRF → 受控输入与对象权限 → 同用户 PostgreSQL 事务锁 → AgentRun 和 AgentDispatch 同事务入库 → Dramatiq Redis 队列 → 本地规则或受控生成 → Schema、权限、来源版本和安全检查 → 结构化结果。缓存只复用原始模型运行，在 30 分钟内有效，并重新验证账号、题目、本人提交、当前路径、检索资料和工具实际读取的引用。代码仅在调用时读取本人 Submission；input_payload 存代码哈希/语言/verdict，不复制完整源码。工具审计保存敏感参数的哈希与长度和结果摘要；不记录 provider 原始错误。
 
 新增 `/api/agent/v1/conversations` 以 `{"problem_id":"P001","service_type":"socratic_hint"}` 创建或返回本人活动会话，HTTP 201/200，重复不会重置倒计时。默认等待 180 秒；每次请求必须含自己的解题思路，成功发布后才增加提示级别，共三级。任何模型工具都不能调整层级、评分、学习路径或提交代码。
 
 ## 学习复盘
 
-学生通过 `GET /api/learning/review` 获取本人最近七天内至多 50 次已评分的公开练习。初次打开只看规则反馈和课程摘录。选定一个有可用资料的知识点后，使用 `learning_review`、`knowledge_code`、`review_version` 和 `options` 创建运行。该运行不提供工具，模型只接收该知识点的统计、规则建议和摘录。引文必须是当前摘录内连续的 8 至 160 字。重判、资料权限或内容变化会使旧版本失效。引文匹配不能证明其余文字正确。
+学生通过 `GET /api/learning/review` 获取本人最近七天内至多 50 次已评分的公开练习。初次打开只看规则反馈和课程摘录。选定一个有可用资料的知识点后，使用 `learning_review`、`knowledge_code`、`review_version` 和 `options` 创建运行。该运行不提供工具，外部模型只接收固定类别和统计。服务器将当前可见资料的原句附在建议旁，模型没有阅读讲义。引文必须是当前摘录内连续的 8 至 160 字。重判、资料权限或内容变化会使旧版本失效。引文匹配不能证明其余文字正确。
 
 部署前执行 `python manage.py migrate`，其中 `0002_learning_review` 调整服务类型约束。有新类型运行记录时，直接反向迁移会违反旧约束。回退前请先停写，核对备份和新增记录的保留方案。
 
 ## 学生输出政策
 
-默认只提供提示、自然语言解释和文字步骤式伪代码。代码解读仍可解释本人提交的意图、错误、复杂度和改进方向，通过 `code_refs` 引用行号；不复制源码，也不输出修复代码。变量名、数学式、`O(n log n)` 等复杂度和 `L1-L3` 行号可保留。文字伪代码例如“队列非空时取出首项，再检查未访问的邻居”，不能用实际语言的赋值、调用、循环语法冒充伪代码。
+默认只提供提示、自然语言解释和文字步骤式伪代码。开发机显式启用本地模型后可解释本人提交的意图、错误、复杂度和改进方向，通过 `code_refs` 引用行号；不复制源码，也不输出修复代码。变量名、数学式、`O(n log n)` 等复杂度和 `L1-L3` 行号可保留。文字伪代码例如“队列非空时取出首项，再检查未访问的邻居”，不能用实际语言的赋值、调用、循环语法冒充伪代码。
 
 | Agent | 可生成的自然语言字段 | 保持结构或来源约束的字段 |
 | --- | --- | --- |
@@ -32,11 +32,19 @@
 
 ## 配置和运行
 
-- `AGENT_MODEL_URL`：完整 HTTP(S) chat-completions 协议地址；`AGENT_MODEL_NAME` 必填；`AGENT_MODEL_API_KEY` 可选 Bearer 凭证。未配置返回 `AGENT_DEPENDENCY_NOT_READY`，运行中供应商失败返回可重试错误，不填充假答案。
-- `AGENT_MODEL_CONFIG_VERSION`：默认 `v1`，供应商参数或政策变更时递增以使缓存失效。`AGENT_THINK_SECONDS` 默认 `180`。
-- `AGENT_MODEL_MODE` 默认 `tools`，沿用下述协议。支持约束生成且不需要模型自主调工具的本地服务可显式使用 `json_schema`，要求支持 chat-completions 的 JSON Schema 和 Draft 7 元组数组。以 [llama.cpp 的响应格式](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)做本地验证。Web 和 worker 务必采用相同配置，切换模型或提示后递增配置版本。
-- 可选结构化模式下，运行器通过原有工具预取题目引导和代码解读所需的可见题面，保留审计与撤回检查。模型不能自行调用工具。运行器固定路径顺序、提示级别和时间，首级提示检查主知识点名称及别名，未通过的代码先排查错误并将复杂度标为待验证。对合法行号的文字解释仍需人工核对。
-- 模型协议：POST JSON 的 `model/messages/tools/tool_choice/response_format/max_tokens/temperature`；返回 `choices[0].message`（`content` JSON 字符串或 `tool_calls`）及可选 `usage.prompt_tokens/completion_tokens`。必须支持受控 function calling 与 JSON 结果。没有 usage 时审计计数保持 0，表示供应商未报告；它不是估算 token 数。输出同时执行确定性词元上限检查。
+部署前先执行迁移。Web 和 worker 保持同一配置。队列、缓存和结果绑定地址、路由、模型、模式及配置版本。升级前创建的旧运行须重新发起。
+
+| 路由 | 使用范围 | 允许内容 |
+| --- | --- | --- |
+| 默认 external | 仅 HTTPS，不接受带凭证或查询串的 URL | 受控类别、匿名计数、步骤类型和提示层级。题面、历史、自由文本、引文、身份、源码和实际路径标识均留在本地 |
+| capture | 仅 127.0.0.1 或 ::1 的合成数据捕获端 | 与 external 相同，允许本机 HTTP。只用测试凭证 |
+| local | 仅显式开启的开发机 127.0.0.1 或 ::1 服务 | 可处理本人提交与工具结果。不得指向转发服务，不用于生产 |
+| rules | external 与 capture 的代码解读及提交反馈自动走此路由 | 仅在站内做判题结果自查、关键词行号标记和已审核模式匹配，无须模型凭证 |
+
+- 仅显式 POST runs 可请求生成。需提供 `AGENT_MODEL_URL` 完整 chat-completions 地址、`AGENT_MODEL_NAME`、`AGENT_MODEL_API_KEY` 和正整数 `AGENT_DAILY_CALL_LIMIT` 才能启用外部服务。默认额度为零。按站点时区 UTC 每日累计 HTTP 尝试次数，失败也计入。此限制按次数计算，不限制金额。全站 `AGENT_MAX_CONCURRENT` 默认 1，`AGENT_TIMEOUT_SECONDS` 默认 15，最长 30 秒。拒绝重定向，不继承系统代理，生成 POST 不自动重试。失败须学生主动使用新幂等键重试。
+- `AGENT_MODEL_SCOPE` 选择路由，`AGENT_MODEL_CONFIG_VERSION` 默认 v1，供应商政策变更时递增。外部模式独立思考时间至少 180 秒。仅开发或捕获测试可设置更短的 `AGENT_THINK_SECONDS`。
+- `AGENT_MODEL_MODE` 默认为 `tools`，外部通道只使用 JSON 对象输出，`json_schema` 可显式要求受限 Schema。两种模式都在网络边界重建请求，不提供工具，不回传模型要求的工具调用。仅 local 的 tools 支持工具循环，local 的 json_schema 在站内用审核工具预取资料。
+- `agent_provider_attempt` 每次请求单独记状态、起止时间及供应商报告的输入输出 token。未报告为 NULL。received 只表示收到完整消息，输出审核结果另看 agent_run。进程中断的未决调用在后续入场时按 60 秒过期，仍占当日额度。日志不记录响应体。使用 `python manage.py test agent_service.test_privacy --settings=oj.settings` 核对实际 HTTP 请求。
 - `python manage.py rundramatiq --queues agent` 启动实际 worker。独立进程运行 `python manage.py dispatch_agent_runs`，由运维调度器周期调用（建议每分钟）；它重发超过 60 秒未启动的队列意图，并将失联的 running 运行标为可重试超时。重复队列消息不会再次执行已认领运行。调用者使用新幂等键重试失败运行。
 - 数据库迁移 `agent_service/0001_initial.py` 含六个基线对象以及 AgentDispatch outbox。追加字段 request_hash 区分幂等请求与缓存上下文；conversation 关联冻结实际会话；error_retryable、feedback.updated_time 服务于已有响应契约。
 - 手工审核错误模式通过 `python manage.py import_error_patterns patterns.json --author <用户ID> --reviewer <另一超级管理员ID>` 入库。两人均须启用；文件为 1～1000 项数组，单项字段为 code、problem_id（展示编号）或 knowledge_id、verdict、cause_short、fix_direction，可选 cause_detail/retrieval_text/priority。导入持有知识写锁，知识须 active，学生输出字段须安全。Agent 只有读取能力。

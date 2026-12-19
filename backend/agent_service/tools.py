@@ -214,7 +214,8 @@ def dispatch(ctx, name, arguments):
                 safe_args[key] = {"sha256": hashlib.sha256(str(value).encode()).hexdigest(), "length": len(str(value))} if key in ("code_snippet", "message", "query") else value
         else:
             safe_args = {"invalid": True, "sha256": request_fingerprint(arguments)}
-        log = AgentToolCall.objects.create(run=ctx.run, sequence=sequence, tool_name=str(name)[:64], service_type=ctx.service_type, arguments=safe_args)
+        log = AgentToolCall.objects.create(run=ctx.run, sequence=sequence, tool_name=name if name in ALLOWLIST.get(ctx.service_type, ()) else "unknown",
+                                           service_type=ctx.service_type, arguments=safe_args)
         rag_count = existing.filter(tool_name="search_rag").count()
     try:
         if sequence > 8 or (name == "search_rag" and rag_count > 2):

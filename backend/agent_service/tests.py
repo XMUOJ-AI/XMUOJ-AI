@@ -150,7 +150,8 @@ class Fixture:
         return result.json()
 
 
-@override_settings(ROOT_URLCONF="agent_service.tests_urls", AGENT_MODEL_URL="http://127.0.0.1/fixture", AGENT_MODEL_NAME="fixture", AGENT_THINK_SECONDS=0)
+@override_settings(ROOT_URLCONF="agent_service.tests_urls", AGENT_MODEL_SCOPE="local",
+                   AGENT_MODEL_URL="http://127.0.0.1/fixture", AGENT_MODEL_NAME="fixture", AGENT_THINK_SECONDS=0)
 class AgentTests(Fixture, TestCase):
     @override_settings(AGENT_MODEL_MODE="json_schema")
     def test_structured_path_is_bound_before_and_after_inference(self):
@@ -267,7 +268,7 @@ class AgentTests(Fixture, TestCase):
         run = self.create(payload)
         with patch("agent_service.provider.complete", return_value=response(output)) as model:
             runtime.execute(run.pk)
-        messages, tools, _ = model.call_args.args
+        messages, tools, _, _ = model.call_args.args
         self.assertEqual(tools, [])
         self.assertNotIn(self.sub.code, str(messages))
         self.assertEqual(set(json.loads(messages[1]["content"])), {"reading", "topic"})
@@ -634,7 +635,7 @@ class AgentTests(Fixture, TestCase):
         self.assertEqual(ErrorPattern.objects.get(code="REVIEWED_BFS").review_status, "approved")
 
 
-@override_settings(AGENT_MODEL_URL="http://127.0.0.1/fixture", AGENT_MODEL_NAME="fixture")
+@override_settings(AGENT_MODEL_SCOPE="local", AGENT_MODEL_URL="http://127.0.0.1/fixture", AGENT_MODEL_NAME="fixture")
 class AgentConcurrencyTests(Fixture, TransactionTestCase):
     def test_concurrent_idempotency_creates_one_run_and_outbox(self):
         barrier = threading.Barrier(2)

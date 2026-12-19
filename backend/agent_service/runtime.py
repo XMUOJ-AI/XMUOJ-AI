@@ -9,12 +9,12 @@ from learning.services import current_path
 from rag.adapters import config
 from rag.services import token_count
 from utils.contract_api import ContractError
-from . import provider
+from . import anonymous, policy, provider
 from .contracts import RESULT_SCHEMAS, model_tools, result_schema, validate_api
 from .models import AgentRun, AgentConversation, AgentDispatch
 from .safety import check_output
 from .structured import check_grounding, constrain
-from .services import authorize_run, model_ready, review_topic, verify_quote
+from .services import authorize_run, review_topic, verify_quote
 from .tools import ToolContext, append_message, dispatch, owned_submission, submission_data, timestamp
 
 
@@ -34,6 +34,91 @@ def strict_json(value):
     return json.loads(value, parse_constant=reject_constant)
 
 
+def local_generation(ctx, sub, path, topic):
+    run, deadline = ctx.run, ctx.deadline
+    initial = {"user_id": run.user_id, "request": {k: v for k, v in run.input_payload.items() if not k.startswith("_")}}
+    if sub:
+        initial["submission"] = submission_data(sub)
+    if path:
+        initial["path"] = path
+    if run.conversation_id:
+        history = list(run.conversation.messages.order_by("-sequence").values("role", "content")[:10])
+        initial["conversation_history"] = list(reversed(history))
+    instruction = SYSTEM
+    if run.service_type == "learning_review":
+        initial = {"topic": {key: topic[key] for key in ("name", "attempts", "accepted", "problems", "advice")},
+                   "reading": topic["source"]["excerpt"]}
+        instruction += ("仅依据近七天该知识点的汇总和所附资料复盘。quote 必须逐字摘录 reading 中连续的 8 至 160 个字符。"
+                        "不推断学生代码和个人特征，不给掌握结论，不杜撰资料。提出一个可执行的复习步骤。")
+    constrained = config("AGENT_MODEL_MODE", "tools") == "json_schema"
+    if constrained:
+        schema, guidance = constrain(ctx, initial)
+        instruction += guidance
+    else:
+        schema = result_schema(run.service_type)
+    messages = [{"role": "system", "content": instruction + "\n输出Schema：" + json.dumps(schema, ensure_ascii=False)},
+                {"role": "user", "content": json.dumps(initial, ensure_ascii=False, default=str)}]
+    output = None
+    for _ in range(9):
+        if time.monotonic() >= deadline:
+            raise ContractError("AGENT_PROVIDER_TIMEOUT", "运行超过30秒", 504, retryable=True)
+        if constrained:
+            message, usage = provider.complete(messages, [], deadline, run, schema=schema)
+        else:
+            message, usage = provider.complete(messages, model_tools(run.service_type), deadline, run)
+        run.input_tokens += usage["prompt_tokens"]
+        run.output_tokens += usage["completion_tokens"]
+        if run.output_tokens > 2000:
+            raise ContractError("AGENT_BUDGET_EXCEEDED", "模型输出预算超过2000tokens", 429)
+        calls = message.get("tool_calls") or []
+        if calls:
+            if constrained:
+                raise ContractError("AGENT_TOOL_NOT_ALLOWED", "结构化输出模式不允许模型调用工具", 403)
+            if not isinstance(calls, list) or len(calls) > 8 or run.tool_call_count + len(calls) > 8:
+                raise ContractError("AGENT_BUDGET_EXCEEDED", "工具调用次数超过限制", 429)
+            messages.append({"role": "assistant", "content": message.get("content"), "tool_calls": calls})
+            for call in calls:
+                try:
+                    name = call["function"]["name"]
+                    args = strict_json(call["function"]["arguments"])
+                    call_id = call["id"]
+                    if not isinstance(name, str) or not isinstance(call_id, str):
+                        raise ValueError()
+                except (KeyError, TypeError, ValueError):
+                    raise ContractError("AGENT_OUTPUT_SCHEMA_INVALID", "模型工具调用格式错误", 422, retryable=True)
+                result = dispatch(ctx, name, args)
+                run.tool_call_count += 1
+                messages.append({"role": "tool", "tool_call_id": call_id, "content": json.dumps(result, ensure_ascii=False, default=str)})
+            continue
+        try:
+            output = strict_json(message["content"])
+        except (KeyError, TypeError, ValueError):
+            raise ContractError("AGENT_OUTPUT_SCHEMA_INVALID", "模型未返回合法JSON对象", 422, retryable=True)
+        break
+    if output is None:
+        raise ContractError("AGENT_BUDGET_EXCEEDED", "工具调用预算已用尽", 429)
+    validate_api(RESULT_SCHEMAS[run.service_type], output, output=True)
+    if constrained:
+        if not Draft7Validator(schema).is_valid(output):
+            raise ContractError("AGENT_OUTPUT_BLOCKED", "输出未遵守本次题目或路径的限制", 422)
+        check_grounding(run, output, initial)
+    return output
+
+
+def external_generation(ctx, path, topic):
+    run = ctx.run
+    message, usage, schema = provider.request(run, ctx.deadline, path=path, topic=topic)
+    run.input_tokens += usage["prompt_tokens"]
+    run.output_tokens += usage["completion_tokens"]
+    if message.get("tool_calls") or message.get("function_call"):
+        raise ContractError("AGENT_TOOL_NOT_ALLOWED", "外部生成不允许工具调用", 403)
+    try:
+        output = strict_json(message["content"])
+    except (KeyError, TypeError, ValueError):
+        raise ContractError("AGENT_OUTPUT_SCHEMA_INVALID", "模型未返回合法JSON对象", 422, retryable=True)
+    return anonymous.restore(run, path, topic, schema, output)
+
+
 def execute(run_id):
     started = time.monotonic()
     with transaction.atomic():
@@ -47,85 +132,24 @@ def execute(run_id):
         if run.user.is_disabled:
             raise ContractError("AGENT_PERMISSION_DENIED", "账户不可用", 403)
         authorize_run(run.user, run.pk)
-        model_ready()
         ctx = ToolContext(run, "run_" + str(run.pk), deadline)
-        initial = {"user_id": run.user_id, "request": {k: v for k, v in run.input_payload.items() if not k.startswith("_")}}
-        path = None
-        if run.submission_id:
-            sub = owned_submission(run.user_id, run.submission_id)
-            if sub.result in (6, 7):
-                raise ContractError("AGENT_SUBMISSION_NOT_FINAL", "判题尚未完成", 409, retryable=True)
-            initial["submission"] = submission_data(sub)
-        if run.service_type == "learning_path_explanation":
-            path = current_path(run.user_id)
-            if path["path_id"] != run.input_payload["path_id"]:
-                raise ContractError("AGENT_DEPENDENCY_NOT_READY", "活动路径已变化", 503, retryable=True)
-            initial["path"] = path
-        if run.conversation_id:
-            messages = list(run.conversation.messages.order_by("-sequence").values("role", "content")[:10])
-            initial["conversation_history"] = list(reversed(messages))
-        instruction = SYSTEM
-        if run.service_type == "learning_review":
-            topic = review_topic(run.user_id, run.input_payload)
-            initial = {"topic": {key: topic[key] for key in ("name", "attempts", "accepted", "problems", "advice")},
-                       "reading": topic["source"]["excerpt"]}
-            instruction += ("仅依据近七天该知识点的汇总和所附资料复盘。quote 必须逐字摘录 reading 中连续的 8 至 160 个字符。"
-                            "不推断学生代码和个人特征，不给掌握结论，不杜撰资料。提出一个可执行的复习步骤。")
-        constrained = config("AGENT_MODEL_MODE", "tools") == "json_schema"
-        if constrained:
-            schema, guidance = constrain(ctx, initial)
-            instruction += guidance
+        sub = owned_submission(run.user_id, run.submission_id) if run.submission_id else None
+        if sub and sub.result in (6, 7):
+            raise ContractError("AGENT_SUBMISSION_NOT_FINAL", "判题尚未完成", 409, retryable=True)
+        path = current_path(run.user_id) if run.service_type == "learning_path_explanation" else None
+        if path and path["path_id"] != run.input_payload["path_id"]:
+            raise ContractError("AGENT_DEPENDENCY_NOT_READY", "活动路径已变化", 503, retryable=True)
+        topic = review_topic(run.user_id, run.input_payload) if run.service_type == "learning_review" else None
+        if run.provider == "rules":
+            output = anonymous.local_feedback(ctx, sub)
+        elif run.provider == "local":
+            output = local_generation(ctx, sub, path, topic)
         else:
-            schema = result_schema(run.service_type)
-        messages = [{"role": "system", "content": instruction + "\n输出Schema：" + json.dumps(schema, ensure_ascii=False)},
-                    {"role": "user", "content": json.dumps(initial, ensure_ascii=False, default=str)}]
-        output = None
-        for _ in range(9):
-            if time.monotonic() >= deadline:
-                raise ContractError("AGENT_PROVIDER_TIMEOUT", "运行超过30秒", 504, retryable=True)
-            if constrained:
-                message, usage = provider.complete(messages, [], deadline, schema=schema)
-            else:
-                message, usage = provider.complete(messages, model_tools(run.service_type), deadline)
-            run.input_tokens += usage["prompt_tokens"]
-            run.output_tokens += usage["completion_tokens"]
-            if run.output_tokens > 2000:
-                raise ContractError("AGENT_BUDGET_EXCEEDED", "模型输出预算超过2000tokens", 429)
-            calls = message.get("tool_calls") or []
-            if calls:
-                if constrained:
-                    raise ContractError("AGENT_TOOL_NOT_ALLOWED", "结构化输出模式不允许模型调用工具", 403)
-                if not isinstance(calls, list) or len(calls) > 8 or run.tool_call_count + len(calls) > 8:
-                    raise ContractError("AGENT_BUDGET_EXCEEDED", "工具调用次数超过限制", 429)
-                messages.append({"role": "assistant", "content": message.get("content"), "tool_calls": calls})
-                for call in calls:
-                    try:
-                        name = call["function"]["name"]
-                        args = strict_json(call["function"]["arguments"])
-                        call_id = call["id"]
-                        if not isinstance(name, str) or not isinstance(call_id, str):
-                            raise ValueError()
-                    except (KeyError, TypeError, ValueError):
-                        raise ContractError("AGENT_OUTPUT_SCHEMA_INVALID", "模型工具调用格式错误", 422, retryable=True)
-                    result = dispatch(ctx, name, args)
-                    run.tool_call_count += 1
-                    messages.append({"role": "tool", "tool_call_id": call_id, "content": json.dumps(result, ensure_ascii=False, default=str)})
-                continue
-            try:
-                output = strict_json(message["content"])
-            except (KeyError, TypeError, ValueError):
-                raise ContractError("AGENT_OUTPUT_SCHEMA_INVALID", "模型未返回合法JSON对象", 422, retryable=True)
-            break
-        if output is None:
-            raise ContractError("AGENT_BUDGET_EXCEEDED", "工具调用预算已用尽", 429)
+            output = external_generation(ctx, path, topic)
         if time.monotonic() >= deadline:
             raise ContractError("AGENT_PROVIDER_TIMEOUT", "运行超过30秒", 504, retryable=True)
         validate_api(RESULT_SCHEMAS[run.service_type], output, output=True)
         check_output(output)
-        if constrained:
-            if not Draft7Validator(schema).is_valid(output):
-                raise ContractError("AGENT_OUTPUT_BLOCKED", "输出未遵守本次题目或路径的限制", 422)
-            check_grounding(run, output, initial)
         if run.service_type == "learning_review":
             verify_quote(topic, output)
         if token_count(json.dumps(output, ensure_ascii=False)) > 2000:
@@ -145,7 +169,7 @@ def execute(run_id):
                 if level != conversation.current_hint_level + 1 or output["hint_level"] != level:
                     raise ContractError("AGENT_OUTPUT_BLOCKED", "提示层级不匹配", 422)
                 conversation.current_hint_level = level
-                conversation.hint_available_time = timezone.now() + timedelta(seconds=int(config("AGENT_THINK_SECONDS", 180)))
+                conversation.hint_available_time = timezone.now() + timedelta(seconds=policy.think_seconds())
                 conversation.save(update_fields=["current_hint_level", "hint_available_time", "last_active_time"])
                 output["next_hint_available_at"] = timestamp(conversation.hint_available_time) if level < 3 else None
                 append_message(conversation, "assistant", json.dumps(output, ensure_ascii=False), run.pk)

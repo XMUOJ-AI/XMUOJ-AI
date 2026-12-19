@@ -2,7 +2,7 @@ import re
 from urllib.parse import unquote_to_bytes
 
 from rest_framework import serializers
-from rag.adapters import config
+from agent_service.policy import available
 from utils.contract_api import ContractAPIView, ContractSerializer, idempotency_key
 from . import services
 from .review import recent_review
@@ -58,7 +58,7 @@ class ReviewAPI(ContractAPIView):
         if request.query_params:
             services.fail("INPUT_INVALID", "复盘只支持当前登录用户，不接受查询参数")
         review = recent_review(request.user.pk)
-        review["model_available"] = bool(config("AGENT_MODEL_URL") and config("AGENT_MODEL_NAME"))
+        review["model_available"] = available()
         return self.success(review)
 
 
