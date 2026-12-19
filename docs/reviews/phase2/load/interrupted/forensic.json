@@ -1,0 +1,56 @@
+{
+  "accepted": 240,
+  "active_grades": 360,
+  "automatic_runs": 0,
+  "completed_dispatches": 360,
+  "duplicate_grades": 0,
+  "gateway_after_last_login": {
+    "problem": {
+      "200": 1820
+    },
+    "profile": {
+      "200": 1705,
+      "499": 35
+    },
+    "readings": {
+      "200": 862,
+      "499": 8
+    },
+    "refresh": {
+      "200": 816,
+      "499": 54
+    },
+    "review": {
+      "200": 3387,
+      "499": 93
+    },
+    "submit": {
+      "200": 353,
+      "499": 7
+    },
+    "verdict": {
+      "200": 1602,
+      "499": 58
+    }
+  },
+  "gateway_requests": 10800,
+  "gateway_responses": {
+    "200": 10545,
+    "499": 255
+  },
+  "missing_from_plan": 0,
+  "other_outcomes": 0,
+  "planned_schedules_matching_recorded_sets": 30,
+  "planned_submissions": 360,
+  "profiles_processed": 360,
+  "provider_calls": 0,
+  "recognized_mutants": 120,
+  "recognized_solutions": 240,
+  "sessions": 30,
+  "stored": 360,
+  "student_counts": {
+    "12": 30
+  },
+  "verdict_differences": [],
+  "wrong_answer": 120
+}
