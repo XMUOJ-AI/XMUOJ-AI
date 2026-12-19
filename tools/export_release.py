@@ -163,6 +163,10 @@ def export(args):
             name = "docs/examples/" + extra
             if git("ls-tree", target, "--", name):
                 (stage/extra).write_bytes(git("show", target+":"+name))
+        if git("ls-tree", target, "--", "tools/retrieval/review.html"):
+            from retrieval.review import form
+            html = form(*(git("show", target+":tools/retrieval/"+name) for name in ("review.html", "graph.json", "graph-labels.json")))
+            (stage/"graph-review.html").write_text(html, encoding="utf-8")
         (stage/"compose.yaml").write_bytes(git("show", target+":deploy/compact/compose.yaml"))
         (stage/"init-env.py").write_bytes(git("show", target+":deploy/compact/init-env.py"))
         manifest = {"base": base, "target": target, "tree": tree, "commits": len(history.splitlines()), "files": count,
