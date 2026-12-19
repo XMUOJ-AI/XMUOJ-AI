@@ -166,3 +166,14 @@ class ProviderAttempt(models.Model):
     class Meta:
         db_table = "agent_provider_attempt"
         indexes = [models.Index(fields=("external", "started_time")), models.Index(fields=("external", "status", "started_time"))]
+
+
+class AgentRunAlias(models.Model):
+    """A second tab may submit the same in-flight request with a different key."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    key_hash = models.CharField(max_length=64)
+    run = models.ForeignKey(AgentRun, on_delete=models.CASCADE)
+
+    class Meta:
+        db_table = "agent_run_alias"
+        constraints = [models.UniqueConstraint(fields=("user", "key_hash"), name="agent_run_alias_unique")]

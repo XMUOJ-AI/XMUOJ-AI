@@ -448,8 +448,9 @@ class AgentTests(Fixture, TestCase):
     def test_rate_limits_outbox_and_recovery(self):
         first = self.create()
         self.create(self.payload("code_explanation"))
+        self.assertEqual(self.create().pk, first.pk)
         with self.assertRaises(ContractError) as error:
-            self.create()
+            self.create(dict(self.payload(), options={"language": "zh-CN", "detail_level": "normal"}))
         self.assertEqual(error.exception.code, "AGENT_RATE_LIMITED")
         with patch("agent_service.tasks.execute_agent_run.send", side_effect=RuntimeError("broker-secret")):
             self.assertFalse(services.deliver_run(first.pk))
@@ -654,6 +655,36 @@ class AgentConcurrencyTests(Fixture, TransactionTestCase):
         self.assertEqual(keys[0], keys[1])
         self.assertEqual(AgentRun.objects.count(), 1)
         self.assertEqual(AgentDispatch.objects.count(), 1)
+
+    def test_concurrent_distinct_keys_share_one_dispatch_and_replay_the_result(self):
+        barrier = threading.Barrier(2)
+
+        def worker(key):
+            close_old_connections()
+            try:
+                user = User.objects.get(pk=self.user.pk)
+                barrier.wait(timeout=5)
+                run, created = services.create_run(user, self.payload(), key)
+                return run.pk, created
+            finally:
+                close_old_connections()
+
+        keys = ["tab-A", "tab-B"]
+        with patch("agent_service.services.deliver_run") as send, ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(worker, keys))
+        self.assertEqual(len({row[0] for row in results}), 1)
+        self.assertEqual(sum(row[1] for row in results), 1)
+        self.assertEqual((send.call_count, AgentDispatch.objects.count()), (1, 1))
+        with patch("agent_service.provider.complete", return_value=response(FEEDBACK)) as model:
+            for run_id, _ in results:
+                runtime.execute(run_id)
+        self.assertEqual(model.call_count, 1)
+        for key in keys:
+            self.assertEqual(self.create(key=key).pk, results[0][0])
+            with self.assertRaises(ContractError) as conflict:
+                self.create(self.payload("code_explanation"), key)
+            self.assertEqual(conflict.exception.code, "AGENT_IDEMPOTENCY_CONFLICT")
+        self.assertEqual(AgentRun.objects.count(), 1)
 
     def test_real_redis_queue_dispatch_and_worker(self):
         import dramatiq

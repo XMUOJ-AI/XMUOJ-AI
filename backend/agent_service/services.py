@@ -17,7 +17,7 @@ from rag.models import RagDocument
 from utils.contract_api import ContractError, request_fingerprint, transaction_lock
 from . import policy
 from .contracts import validate_api
-from .models import AgentConversation, AgentRun, AgentDispatch, AIFeedbackReview, ErrorPattern
+from .models import AgentConversation, AgentRun, AgentRunAlias, AgentDispatch, AIFeedbackReview, ErrorPattern
 from .safety import check_output
 from .tools import visible_problem, owned_submission, timestamp, append_message, problem_version
 
@@ -173,6 +173,10 @@ def create_run(user, data, key):
         payload["_path_problem_orders"] = [x["order"] for x in path["steps"] if x["problem_id"]]
     fingerprint = request_fingerprint(data)
     previous = AgentRun.objects.filter(user=user, idempotency_key=key).first()
+    key_hash = hashlib.sha256(key.encode()).hexdigest()
+    if not previous:
+        alias = AgentRunAlias.objects.select_related("run").filter(user=user, key_hash=key_hash).first()
+        previous = alias.run if alias else None
     if previous:
         if previous.request_hash != fingerprint:
             fail("IDEMPOTENCY_CONFLICT", "幂等键已用于不同请求", 409)
@@ -185,8 +189,6 @@ def create_run(user, data, key):
             fail("HINT_LEVEL_CONFLICT", "当前会话已达到三级提示上限", 409)
         if conversation.hint_available_time > timezone.now():
             fail("HINT_NOT_AVAILABLE", "请先独立思考，等待提示时间到达", 409, True)
-        if AgentRun.objects.filter(conversation=conversation, status__in=("queued", "running")).exists():
-            fail("RATE_LIMITED", "当前会话已有运行", 429, True)
         context["hint_level"] = conversation.current_hint_level + 1
         payload["expected_hint_level"] = conversation.current_hint_level + 1
     problem_ids = [problem._id] if problem else []
@@ -201,6 +203,16 @@ def create_run(user, data, key):
     context["versions"] = context_versions(user.pk, payload["_problem_ids"], payload["_knowledge_ids"])
     payload["_source_version"] = context["versions"]
     input_hash = request_fingerprint(context)
+    pending = AgentRun.objects.filter(user=user, status__in=("queued", "running"))
+    identical = pending.filter(input_hash=input_hash).first()
+    if identical:
+        authorize_run(user, identical.pk)
+        if AgentRunAlias.objects.filter(run=identical).count() >= 6:
+            fail("RATE_LIMITED", "本次请求已在处理中，请稍后查看", 429, True)
+        AgentRunAlias.objects.create(user=user, key_hash=key_hash, run=identical)
+        return identical, False
+    if conversation and pending.filter(conversation=conversation).exists():
+        fail("RATE_LIMITED", "当前会话已有运行", 429, True)
     cached = AgentRun.objects.filter(user=user, input_hash=input_hash, status="succeeded", safety_status="passed", cached_from__isnull=True,
                                      created_time__gt=timezone.now() - timedelta(minutes=30)).order_by("-created_time").first() if not conversation else None
     if cached:
@@ -213,7 +225,7 @@ def create_run(user, data, key):
     if not cached:
         if policy.route(service) != "rules":
             policy.endpoint()
-        if AgentRun.objects.filter(user=user, status__in=("queued", "running")).count() >= 2:
+        if pending.count() >= 2:
             fail("RATE_LIMITED", "同时运行数达到限制", 429, True)
     if AgentRun.objects.filter(user=user, created_time__gt=timezone.now() - timedelta(minutes=1)).count() >= 6:
         fail("RATE_LIMITED", "每分钟最多创建6个运行", 429, True)
