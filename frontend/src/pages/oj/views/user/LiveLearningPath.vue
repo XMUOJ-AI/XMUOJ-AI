@@ -1,10 +1,11 @@
 <template>
   <section class="live-path" aria-label="学习路径" aria-live="polite">
-    <div class="heading"><h2>学习路径</h2><Button :loading="loading" :disabled="loading || !userId" @click="load">更新进度</Button><Button :loading="creating" :disabled="loading || creating || !userId" @click="generate">{{ path ? '生成新路径' : '生成学习路径' }}</Button></div>
+    <div class="heading"><h2>学习路径</h2><Button :loading="loading" :disabled="loading || !userId" @click="load">更新进度</Button><Button :loading="creating" :disabled="loading || creating || !userId" @click="generate">{{ target ? '生成目标路径' : path ? '生成新路径' : '生成学习路径' }}</Button></div>
+    <p v-if="target && userId">目标知识点为 <router-link :to="{ name: 'knowledge-detail', params: { code: target } }">{{ target }}</router-link>。点击“生成目标路径”会替换当前路径。</p>
     <p v-if="!userId">登录后可查看自己的学习路径。</p><p v-else-if="loading">正在获取活动学习路径…</p>
     <Alert v-if="error" type="warning" show-icon>{{ error }}</Alert>
     <Alert v-if="outdated" type="info" show-icon>返回链接对应的路径已变化，当前服务只提供活动路径。<Button type="text" @click="viewLatest">查看当前路径</Button></Alert>
-    <p v-if="empty">尚未生成活动学习路径，可以点击“生成学习路径”。</p>
+    <p v-if="empty && !target">尚未生成活动学习路径，可以点击“生成学习路径”。</p>
     <template v-if="path && !outdated">
       <p v-if="path.target">学习目标：{{ path.target.name }}</p>
       <p class="notice">推荐由练习记录和知识依赖生成；点击“更新进度”可重新读取服务端判题进度。</p>
@@ -29,12 +30,16 @@
     data () { return { path: null, empty: false, outdated: false, error: '', loading: false, creating: false, sequence: 0, alive: true, refreshKey: null } },
     computed: {
       userId () { return this.$store.getters.user.id },
-      identity () { return JSON.stringify([this.userId, this.$route.query.path, this.$route.query.revision]) }
+      target () {
+        const code = this.$route.query.target
+        return typeof code === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(code) ? code : null
+      },
+      identity () { return JSON.stringify([this.userId, this.$route.query.path, this.$route.query.revision, this.target]) }
     },
     watch: { identity: { immediate: true, handler (value, previous) {
       this.sequence++; this.path = null; this.empty = this.outdated = false; this.error = ''; this.loading = this.creating = false; this.refreshKey = null
       if (previous && JSON.parse(previous)[0] && JSON.parse(previous)[0] !== this.userId) {
-        const query = { ...this.$route.query }; delete query.path; delete query.revision; delete query.step
+        const query = { ...this.$route.query }; delete query.path; delete query.revision; delete query.step; delete query.target
         this.$router.replace({ query }).catch(() => {})
       }
       this.load()
@@ -64,17 +69,17 @@
         this.creating = true; this.error = ''
         if (!this.refreshKey) this.refreshKey = requestKey()
         try {
-          const path = await refreshPath(this.refreshKey)
+          const path = await refreshPath(this.refreshKey, this.target)
           if (!this.current(sequence, identity)) return
           this.path = path; this.refreshKey = null; this.empty = this.outdated = false
-          const query = { ...this.$route.query, path: path.path_id }; delete query.revision; delete query.step
+          const query = { ...this.$route.query, path: path.path_id }; delete query.revision; delete query.step; delete query.target
           await this.$router.replace({ query })
         } catch (error) { if (this.current(sequence, identity)) { this.error = errorText(error); if (error.status >= 400 && error.status < 500) this.refreshKey = null } }
         finally { if (this.current(sequence, identity)) this.creating = false }
       },
-      viewLatest () { const query = { ...this.$route.query }; delete query.path; delete query.revision; delete query.step; this.$router.replace({ query }).catch(() => {}) },
+      viewLatest () { const query = { ...this.$route.query }; delete query.path; delete query.revision; delete query.step; delete query.target; this.$router.replace({ query }).catch(() => {}) },
       problemLink (step) { return { name: 'problem-details', params: { problemID: step.problem_id }, query: { from: 'learning-path', path: this.path.path_id, step: String(step.order) } } }
     }
   }
 </script>
-<style scoped>.heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }.heading h2 { margin-right: auto; }.live-path p { line-height: 1.8; margin: 12px 0; }article { padding: 16px; margin-top: 12px; border: 1px solid #e8eaec; border-radius: 5px; }article.selected { border-color: #2d8cf0; }.notice, small { color: #657180; }small { font-size: 12px; font-weight: normal; }</style>
+<style scoped>.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }.heading h2 { margin-right: auto; }.live-path p { line-height: 1.8; margin: 12px 0; }article { padding: 16px; margin-top: 12px; border: 1px solid #e8eaec; border-radius: 5px; }article.selected { border-color: #2d8cf0; }.notice, small { color: #657180; }small { font-size: 12px; font-weight: normal; }</style>

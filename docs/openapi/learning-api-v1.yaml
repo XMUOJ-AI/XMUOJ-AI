@@ -119,8 +119,8 @@ paths:
                       problem_id: P101
                       title: 队列基础
                       problem_rating: 1050.0000
-                      reason_code: prerequisite_weak
-                      reason_text: 前置知识掌握不足
+                      reason_code: prerequisite_review
+                      reason_text: 先复习目标所需的前置知识
                       status: pending
                   generated_time: '2026-08-09T10:00:00Z'
                   expires_time: '2026-08-16T10:00:00Z'

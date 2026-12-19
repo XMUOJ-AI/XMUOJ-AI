@@ -128,6 +128,7 @@ class LearningAPITests(LearningFixture, TestCase):
         first = self.call("post", "recommendation/refresh", {"target_knowledge_code": "bfs"}, HTTP_IDEMPOTENCY_KEY="visible")["data"]
         self.assertEqual([x["knowledge_code"] for x in first["steps"]], ["queue", "bfs"])
         self.assertEqual(first["steps"][1]["problem_id"], "LEARN1")
+        self.assertNotIn("掌握不足", first["steps"][0]["reason_text"])
         self.problem.visible = False
         self.problem.save()
         for data in (services.current_path(self.student.pk), services.refresh_path(self.student.pk, "bfs", "visible")):

@@ -11,4 +11,4 @@ export function validatePath (path) {
   return path
 }
 export const getCurrentPath = () => contractRequest('get', 'recommendation/path').then(validatePath)
-export const refreshPath = key => contractRequest('post', 'recommendation/refresh', {}, { 'Idempotency-Key': key }).then(validatePath)
+export const refreshPath = (key, target) => contractRequest('post', 'recommendation/refresh', target ? { target_knowledge_code: target } : {}, { 'Idempotency-Key': key }).then(validatePath)

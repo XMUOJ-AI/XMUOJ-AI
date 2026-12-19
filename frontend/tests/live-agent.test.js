@@ -105,6 +105,17 @@ test('production wrappers avoid prototype calls and feedback explains unavailabl
   await flushPromises(); expect(wrapper.text()).toContain('近期学习复盘尚未开放'); expect(transport).not.toHaveBeenCalled(); wrapper.unmount()
 })
 
+test('targeted practice waits for confirmation before changing the active path', async () => {
+  transport.mockResolvedValue(reply(path))
+  const ctx = context(); ctx.route.query = { target: 'bfs', tab: 'learning-path' }
+  const vm = logic(LivePath, {}, ctx); await flushPromises()
+  expect(transport).toHaveBeenCalledTimes(1)
+  expect(transport.mock.calls[0][0].method).toBe('get')
+  await vm.generate()
+  expect(transport.mock.calls[1][0].data).toEqual({ target_knowledge_code: 'bfs' })
+  expect(ctx.router.replace).toHaveBeenCalledWith({ query: { tab: 'learning-path', path: 'path-1' } })
+})
+
 test('live analysis supports backend MLE and PartialAC verdicts', () => {
   for (const result of [3, 8]) expect(logic(LiveAnalysis, { submission: { id: 's1', user_id: 1, result } }).state).toBe('idle')
 })

@@ -222,10 +222,14 @@ def refresh_path(user_id, target_code=None, key=None):
             chosen = min(options, key=lambda x: (x[0], x[1])) if options else None
             if chosen:
                 used.add(chosen[2].pk)
+            prerequisite = target and pk != target.pk
+            reason = "先复习目标所需的前置知识" if prerequisite else "巩固当前知识点"
+            if not chosen:
+                reason += "，暂无合适的可判题练习"
             LearningPathStep.objects.create(learning_path=path, step_order=path.steps.count()+1, knowledge_point=points[pk],
                                             problem=chosen[2] if chosen else None, problem_rating=chosen[3] if chosen else None,
-                                            reason_code="prerequisite_weak" if target and pk != target.pk else "target_practice" if target else "weakness_practice",
-                                            reason_text="前置知识掌握不足" if target and pk != target.pk else "巩固当前知识点" if chosen else "先复习知识点，暂无合适的可判题练习")
+                                            reason_code="prerequisite_review" if prerequisite else "target_practice" if target else "weakness_practice",
+                                            reason_text=reason)
         result = path_data(path)
         if key:
             LearningRefreshRequest.objects.create(user_id=user_id, key=key, fingerprint=fingerprint, response=result)

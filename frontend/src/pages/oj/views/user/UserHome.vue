@@ -393,7 +393,7 @@
       activeTab (tab) {
         if (tab === this.$route.query.tab || (!this.$route.query.tab && tab === 'problems')) return
         const query = { ...this.$route.query, tab }
-        if (tab !== 'learning-path') delete query.step
+        if (tab !== 'learning-path') { delete query.step; delete query.target }
         this.$router.replace({ name: 'user-home', query })
       }
     }
