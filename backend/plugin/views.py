@@ -335,7 +335,7 @@ class PluginSubmissionAPI(APIView, ContestAccessMixin):
         except Problem.DoesNotExist:
             return self.error("Problem not exist")
         if data["language"] not in problem.languages:
-            return self.error(f"{data['language']} is not allowed in the problem")
+            return self.error("{} is not allowed in the problem".format(data["language"]))
 
         with transaction.atomic():
             submission = Submission.objects.create(

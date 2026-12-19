@@ -145,9 +145,8 @@ class ContestProblemAPI(APIView):
                 return self.error(f"请求太频繁，请等待 {int(wait)} 秒")
             import logging
             logging.getLogger("exam_audit").info(
-                f"user={request.user.id}|username={request.user.username}|"
-                f"contest={self.contest.id}|ip={request.ip}|"
-                f"ua={request.META.get('HTTP_USER_AGENT','')[:80]}"
+                "user=%s|username=%s|contest=%s|ip=%s|ua=%s",
+                request.user.id, request.user.username, self.contest.id, request.ip, request.META.get("HTTP_USER_AGENT", "")[:80]
             )
         return None
 

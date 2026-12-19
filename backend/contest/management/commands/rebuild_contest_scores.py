@@ -15,4 +15,4 @@ class Command(BaseCommand):
             count = rebuild_contest_scores(options["contest_id"])
         except Contest.DoesNotExist:
             raise CommandError("Contest does not exist") from None
-        self.stdout.write(f"Rebuilt contest {options['contest_id']} from {count} eligible submissions")
+        self.stdout.write("Rebuilt contest {} from {} eligible submissions".format(options["contest_id"], count))

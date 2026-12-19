@@ -499,7 +499,7 @@ class AddProblemFromPublicProblemAPITest(ProblemCreateTestBase):
         self.assertNotEqual(contest_problem.test_case_id, self.problem.test_case_id)
 
         contest_admin_url = self.reverse("contest_problem_admin_api")
-        get_resp = self.client.get(f"{contest_admin_url}?contest_id={self.contest['id']}&id={contest_problem.id}")
+        get_resp = self.client.get("{}?contest_id={}&id={}".format(contest_admin_url, self.contest["id"], contest_problem.id))
         self.assertSuccess(get_resp)
         edit_data = get_resp.data["data"]
         edit_data["contest_id"] = self.contest["id"]

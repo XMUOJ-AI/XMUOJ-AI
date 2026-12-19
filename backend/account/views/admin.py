@@ -238,7 +238,7 @@ class GenerateUserAPI(APIView):
                 transaction_lock("account_bulk_creation", "usernames")
                 User.objects.select_for_update().get(pk=request.user.pk)
                 digest = request_digest(data)
-                usernames = [f"{data['prefix']}{number}{data['suffix']}" for number in range(data["number_from"], data["number_to"] + 1)]
+                usernames = ["{}{}{}".format(data["prefix"], number, data["suffix"]) for number in range(data["number_from"], data["number_to"] + 1)]
                 existing = bulk_username_matches(usernames)
                 receipt = UserCredentialExport.objects.filter(
                     created_by=request.user, operation="generate", request_digest__in=[digest, original_digest],

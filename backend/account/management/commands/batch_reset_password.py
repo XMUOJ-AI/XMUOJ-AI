@@ -38,4 +38,4 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS(f"Done: {ok} updated, {len(missing)} not found"))
         if missing:
-            self.stdout.write(self.style.WARNING(f"Missing users: {', '.join(missing)}"))
+            self.stdout.write(self.style.WARNING("Missing users: " + ", ".join(missing)))
