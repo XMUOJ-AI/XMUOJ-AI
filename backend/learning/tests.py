@@ -57,6 +57,43 @@ class LearningAPITests(LearningFixture, TestCase):
         self.call("get", "learning/weakness?limit=11", expected=400)
         self.call("get", "learning/profile?student_id=2", expected=400)
 
+    def test_review_counts_once_excludes_pending_rejudges_and_private_data(self):
+        from rag.services import ingest_document
+        from rag.models import RagDocument
+        self.call("get", "learning/review?user_id=2", expected=400)
+        ProblemKnowledge.objects.create(problem=self.problem, knowledge_point=self.pre, role="secondary", weight=1, reviewed_by=self.author)
+        data = {"title": "队列", "source_type": "lecture", "source_id": "lesson", "content": "先观察最早入队的元素何时离开。",
+                "metadata": {"knowledge_id": self.point.pk}, "status": "active"}
+        ingest_document(self.author, data)
+        ingest_document(self.author, dict(data, source_id="private", access_scope="teacher", content="仅供教师阅读的资料。"))
+        sub = self.submit(-1)
+        self.assertEqual(self.call("get", "learning/review")["data"]["attempts"], 0)
+        ratings.replay_user(self.student.pk)
+        review = self.call("get", "learning/review")["data"]
+        self.assertEqual((review["attempts"], review["accepted"], len(review["topics"])), (1, 0, 2))
+        self.assertEqual(review["topics"][0]["source"]["excerpt"], data["content"])
+        self.assertNotIn("PRIVATE-SOURCE-CODE", str(review))
+        self.assertNotIn("仅供教师", str(review))
+        self.assertEqual(review["version"], self.call("get", "learning/review")["data"]["version"])
+        RagDocument.objects.filter(source_id="lesson").update(status="disabled")
+        current = self.call("get", "learning/review")["data"]
+        self.assertNotEqual(current["version"], review["version"])
+        self.assertIsNone(current["topics"][0]["source"])
+        sub.result = 0
+        with patch("learning.ratings.dispatch_event"):
+            sub.save()
+        self.assertEqual(self.call("get", "learning/review")["data"]["attempts"], 0)
+        ratings.replay_user(self.student.pk)
+        self.assertEqual(self.call("get", "learning/review")["data"]["accepted"], 1)
+        self.client.force_login(self.other)
+        self.assertEqual(self.call("get", "learning/review")["data"]["attempts"], 0)
+        self.client.force_login(self.student)
+        self.problem.visible = False
+        self.problem.save()
+        self.assertEqual(self.call("get", "learning/review")["data"]["attempts"], 0)
+        self.client.logout()
+        self.call("get", "learning/review", expected=401)
+
     def test_audit_counts_attempts_once_and_excludes_hidden_and_non_scored_results(self):
         from .management.commands.audit_learning import summarize
         ProblemKnowledge.objects.create(problem=self.problem, knowledge_point=self.pre, role="secondary", weight=1, reviewed_by=self.author)
@@ -75,6 +112,22 @@ class LearningAPITests(LearningFixture, TestCase):
             "excluded": 2, "processed_revision": 2, "repeated_attempts": 1, "with_current_mapping": 2,
             "with_current_history": 2, "verdict_counts": {"-2": 1, "-1": 1, "0": 1, "5": 1},
         })
+
+    def test_review_window_is_based_on_submission_not_replay_time(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        old = self.submit()
+        Submission.objects.filter(pk=old.pk).update(create_time=timezone.now() - timedelta(days=8))
+        self.submit(-2)
+        self.submit(5)
+        self.submit(-1)
+        ratings.replay_user(self.student.pk)
+        self.assertEqual(self.call("get", "learning/review")["data"]["attempts"], 1)
+        for _ in range(50):
+            self.submit()
+        ratings.replay_user(self.student.pk)
+        review = self.call("get", "learning/review")["data"]
+        self.assertEqual((review["truncated"], review["attempts"], review["accepted"]), (True, 50, 50))
 
     def test_repeated_query_parameters_are_rejected(self):
         self.call("get", "learning/weakness?limit=1&limit=2", expected=400)
@@ -606,11 +659,13 @@ class LearningRecoveryTests(LearningFixture, TestCase):
         def check(body, name):
             schema = {"$ref": "#/components/schemas/"+name, "components": spec["components"]}
             OAS30Validator(schema).validate(body)
+        check(self.call("get", "learning/review"), "LearningReviewEnvelope")
         check(self.call("get", "learning/profile"), "StudentProfileEnvelope")
         check(self.call("get", "learning/weakness"), "WeaknessEnvelope")
         check(self.call("post", "recommendation/refresh", {}), "LearningPathEnvelope")
         submission = self.submit()
         ratings.process_event(LearningSubmissionEvent.objects.get(submission=submission).pk)
+        check(self.call("get", "learning/review"), "LearningReviewEnvelope")
         check(self.call("get", "learning/profile"), "StudentProfileEnvelope")
         check(self.call("get", "learning/weakness"), "WeaknessEnvelope")
 

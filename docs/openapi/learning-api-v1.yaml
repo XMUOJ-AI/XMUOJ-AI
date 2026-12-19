@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     第一期学生画像、薄弱点诊断和个性化学习路径工作流 API。
-    本 API 直接覆盖《技术路线与功能实现设计》中的六个接口。
+    本 API 直接覆盖《技术路线与功能实现设计》中的六个接口，并新增仅供本人使用的近七天复盘。
     掌握度、薄弱点和学习路径均由确定性工作流生成；Agent 只能读取和解释，不能通过本 API 修改计算结果。
     GET 查询只接受各操作声明的参数；未知字段、重复参数或非法类型返回 400。
 servers:
@@ -17,6 +17,26 @@ tags:
 security:
   - sessionCookie: []
 paths:
+  /learning/review:
+    get:
+      tags: [Student Learning]
+      summary: 本人近七天最近 50 次有效提交，按知识点汇总并列出最多三个复习方向
+      operationId: getCurrentLearningReview
+      responses:
+        '200':
+          description: 多知识点提交在总数中只计一次，未审核或已撤回的资料不会返回
+          headers:
+            X-API-Version: {$ref: '#/components/headers/ApiVersion'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningReviewEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /learning/profile:
     get:
       tags: [Student Learning]
@@ -461,6 +481,117 @@ components:
               details: {}
             request_id: req_01JEXAMPLE
   schemas:
+    LearningReviewEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      - data
+      - request_id
+      properties:
+        error:
+          type: string
+          nullable: true
+        data:
+          type: object
+          additionalProperties: false
+          required:
+          - user_id
+          - start
+          - end
+          - version
+          - attempts
+          - accepted
+          - truncated
+          - model_available
+          - topics
+          properties:
+            user_id:
+              type: integer
+            start:
+              type: string
+              format: date-time
+            end:
+              type: string
+              format: date-time
+            version:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+            attempts:
+              type: integer
+              minimum: 0
+              maximum: 50
+            accepted:
+              type: integer
+              minimum: 0
+              maximum: 50
+            model_available:
+              type: boolean
+            truncated:
+              type: boolean
+            topics:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - name
+                - attempts
+                - accepted
+                - problems
+                - advice
+                - source
+                properties:
+                  code:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                  name:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                  attempts:
+                    type: integer
+                    minimum: 0
+                    maximum: 50
+                  accepted:
+                    type: integer
+                    minimum: 0
+                    maximum: 50
+                  problems:
+                    type: integer
+                    minimum: 0
+                    maximum: 50
+                  advice:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                  source:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - title
+                    - excerpt
+                    - chunk_id
+                    properties:
+                      title:
+                        type: string
+                        minLength: 1
+                        maxLength: 160
+                      excerpt:
+                        type: string
+                        minLength: 1
+                        maxLength: 500
+                      chunk_id:
+                        type: string
+                        format: uuid
+                    nullable: true
+        request_id:
+          type: string
+          minLength: 1
+          maxLength: 200
     StudentProfileEnvelope:
       type: object
       additionalProperties: false

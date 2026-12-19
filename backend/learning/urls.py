@@ -1,7 +1,8 @@
 from django.urls import path
-from .views import ClassStatsAPI, PathAPI, ProfileAPI, RefreshAPI, TeacherProfileAPI, WeaknessAPI
+from .views import ClassStatsAPI, PathAPI, ProfileAPI, RefreshAPI, ReviewAPI, TeacherProfileAPI, WeaknessAPI
 
 urlpatterns = [
+    path("learning/review", ReviewAPI.as_view()),
     path("learning/profile", ProfileAPI.as_view()),
     path("learning/weakness", WeaknessAPI.as_view()),
     path("recommendation/path", PathAPI.as_view()),

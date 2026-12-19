@@ -2,8 +2,10 @@ import re
 from urllib.parse import unquote_to_bytes
 
 from rest_framework import serializers
+from rag.adapters import config
 from utils.contract_api import ContractAPIView, ContractSerializer, idempotency_key
 from . import services
+from .review import recent_review
 
 
 class RefreshInput(ContractSerializer):
@@ -49,6 +51,15 @@ class ProfileAPI(ContractAPIView):
         if request.query_params:
             services.fail("INPUT_INVALID", "不支持额外查询参数")
         return self.success(services.student_profile(request.user.pk))
+
+
+class ReviewAPI(ContractAPIView):
+    def get(self, request):
+        if request.query_params:
+            services.fail("INPUT_INVALID", "复盘只支持当前登录用户，不接受查询参数")
+        review = recent_review(request.user.pk)
+        review["model_available"] = bool(config("AGENT_MODEL_URL") and config("AGENT_MODEL_NAME"))
+        return self.success(review)
 
 
 class WeaknessAPI(ContractAPIView):
